@@ -1341,3 +1341,156 @@ def test_docker_config_renders_one_secret(tmp_path: Path, docker_config: str) ->
     assert [secret["data"][".dockerconfigjson"] for secret in secrets] == [
         DOCKER_CONFIG
     ]
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    def construct_mapping(self, node: Any, *args: Any, **kwargs: Any) -> Any:
+        keys = [self.construct_object(key) for key, _ in node.value]
+        assert len(keys) == len(set(keys)), f"duplicate keys in {keys}"
+        return super().construct_mapping(node, *args, **kwargs)
+
+
+def test_goldens_have_no_duplicate_keys() -> None:
+    for path in GOLDENS_PATH.glob("**/*.yaml"):
+        list(yaml.load_all(path.read_text(), Loader=UniqueKeyLoader))
+
+
+def test_pod_labels_appear_once_and_chart_labels_win(tmp_path: Path) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(
+        json.dumps(
+            {
+                "preset_name": "cpu-small",
+                "podLabels": {
+                    "platform.apolo.us/preset": "other",
+                    "platform.apolo.us/component": "app",
+                    "team": "ml",
+                },
+            }
+        )
+    )
+    objects = [
+        item
+        for item in yaml.load_all(
+            render(kube_app_name("chart"), values_path), Loader=UniqueKeyLoader
+        )
+        if item
+    ]
+    labels = find_object(objects, "Deployment")["spec"]["template"]["metadata"][
+        "labels"
+    ]
+    assert labels["platform.apolo.us/preset"] == "cpu-small"
+    assert labels["platform.apolo.us/component"] == "app"
+    assert labels["team"] == "ml"
+    assert labels["module"] == "main-app"
+
+
+@pytest.mark.parametrize(
+    ("autoscaling", "expected"),
+    [
+        ({"min_replicas": 2, "max_replicas": 5}, (2, 5)),
+        ({"minReplicas": 3, "maxReplicas": 4}, (3, 4)),
+        (
+            {"min_replicas": 2, "max_replicas": 5, "minReplicas": 3, "maxReplicas": 4},
+            (2, 5),
+        ),
+        ({}, (1, 100)),
+    ],
+    ids=["form-keys", "chart-keys", "form-keys-win", "defaults"],
+)
+def test_hpa_takes_replicas_from_the_form(
+    tmp_path: Path, autoscaling: dict[str, Any], expected: tuple[int, int]
+) -> None:
+    objects = render_objects(tmp_path, {"autoscaling": {"enabled": True} | autoscaling})
+    spec = find_object(objects, "HorizontalPodAutoscaler")["spec"]
+    assert (spec["minReplicas"], spec["maxReplicas"]) == expected
+
+
+def test_form_replicas_that_are_not_integers_fail_to_render(tmp_path: Path) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(
+        json.dumps({"autoscaling": {"enabled": True, "min_replicas": "two"}})
+    )
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        render(kube_app_name("chart"), values_path)
+    assert "autoscaling.min_replicas must be an integer" in exc_info.value.stderr
+
+
+def test_helm_test_pod_calls_the_first_service_port(tmp_path: Path) -> None:
+    objects = render_objects(
+        tmp_path,
+        {
+            "service": {
+                "ports": [
+                    {"name": "web", "containerPort": 3000},
+                    {"name": "grpc", "containerPort": 9000},
+                ]
+            }
+        },
+    )
+    pod = find_object(objects, "Pod")
+    assert pod["spec"]["containers"][0]["args"] == [
+        f"{kube_app_name('chart')}-custom-deployment:3000"
+    ]
+
+
+@pytest.mark.parametrize(
+    "service",
+    [{"enabled": False}, {"ports": []}, {"ports": [{"name": "http"}]}],
+    ids=["service-disabled", "no-ports", "port-without-number"],
+)
+def test_helm_test_pod_is_left_out_without_a_service_port(
+    tmp_path: Path, service: dict[str, Any]
+) -> None:
+    objects = render_objects(tmp_path, {"service": service})
+    assert "Pod" not in [item["kind"] for item in objects]
+
+
+def test_entrypoint_is_not_rendered(tmp_path: Path) -> None:
+    objects = render_objects(
+        tmp_path,
+        {
+            "container": {"entrypoint": ["/start.sh"]},
+            "extraDeployment": {
+                "enabled": True,
+                "container": {"entrypoint": ["/start.sh"]},
+            },
+        },
+    )
+    assert "entrypoint" not in main_container(objects)
+    assert "entrypoint" not in extra_container(objects)
+
+
+@pytest.mark.parametrize(
+    ("pod_annotations", "expected"),
+    [
+        ({}, {"platform.apolo.us/inject-storage": '[{"path":"/data"}]'}),
+        (
+            {"example.com/owner": "ml-team"},
+            {
+                "example.com/owner": "ml-team",
+                "platform.apolo.us/inject-storage": '[{"path":"/data"}]',
+            },
+        ),
+        (
+            {"platform.apolo.us/inject-storage": "[]"},
+            {"platform.apolo.us/inject-storage": "[]"},
+        ),
+    ],
+    ids=["no-pod-annotations", "with-pod-annotations", "pod-annotation-wins"],
+)
+def test_storage_mounts_render_as_one_string_annotation(
+    tmp_path: Path, pod_annotations: dict[str, str], expected: dict[str, str]
+) -> None:
+    objects = render_objects(
+        tmp_path,
+        {"storageMounts": [{"path": "/data"}], "podAnnotations": pod_annotations},
+    )
+    template = find_object(objects, "Deployment")["spec"]["template"]
+    assert template["metadata"]["annotations"] == expected
+
+
+@pytest.mark.parametrize("hosts", [[], None], ids=["empty-hosts", "null-hosts"])
+def test_ingress_without_hosts_is_left_out(tmp_path: Path, hosts: Any) -> None:
+    objects = render_objects(tmp_path, {"ingress": {"enabled": True, "hosts": hosts}})
+    assert "Ingress" not in [item["kind"] for item in objects]

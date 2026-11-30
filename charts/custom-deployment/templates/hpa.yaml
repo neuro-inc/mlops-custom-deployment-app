@@ -10,11 +10,12 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: {{ include "custom-deployment.fullname" . | quote }}
-  {{- if not (kindIs "invalid" .Values.autoscaling.minReplicas) }}
-  minReplicas: {{ include "custom-deployment.integer" (list .Values.autoscaling.minReplicas "autoscaling.minReplicas") }}
+  {{- range $key, $field := dict "min_replicas" "minReplicas" "max_replicas" "maxReplicas" }}
+  {{- $name := ternary $key $field (not (kindIs "invalid" (index $.Values.autoscaling $key))) }}
+  {{- $value := index $.Values.autoscaling $name }}
+  {{- if not (kindIs "invalid" $value) }}
+  {{ $field }}: {{ include "custom-deployment.integer" (list $value (printf "autoscaling.%s" $name)) }}
   {{- end }}
-  {{- if not (kindIs "invalid" .Values.autoscaling.maxReplicas) }}
-  maxReplicas: {{ include "custom-deployment.integer" (list .Values.autoscaling.maxReplicas "autoscaling.maxReplicas") }}
   {{- end }}
   metrics:
     {{- if .Values.autoscaling.target_cpu_utilization_percentage }}

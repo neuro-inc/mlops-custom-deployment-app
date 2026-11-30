@@ -76,12 +76,6 @@ platform.apolo.us/preset: {{ .Values.preset_name | quote }}
 platform.apolo.us/component: app
 {{- end }}
 
-{{- define "custom-deployment.storageAnnotations" -}}
-{{- if .Values.storageMounts }}
-platform.apolo.us/inject-storage: {{ .Values.storageMounts | toJson | quote }}
-{{- end }}
-{{- end }}
-
 
 {{- define "extra-deployment.fullname" -}}
 {{- if .Values.extraDeployment.nameOverride }}

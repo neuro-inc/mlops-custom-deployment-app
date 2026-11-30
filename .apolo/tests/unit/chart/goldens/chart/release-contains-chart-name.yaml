@@ -45,18 +45,17 @@ spec:
   template:
     metadata:
       annotations:
-        
         {}
       labels:
-        application: "custom-deployment"
-        helm.sh/chart: custom-deployment-0.1.0
-        app.kubernetes.io/name: "custom-deployment"
-        app.kubernetes.io/instance: "test-org-test-project-custom-deployment-b1aeaf65"
-        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/instance: test-org-test-project-custom-deployment-b1aeaf65
         app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: custom-deployment
+        app.kubernetes.io/version: 1.16.0
+        application: custom-deployment
+        helm.sh/chart: custom-deployment-0.1.0
         module: main-app
-        platform.apolo.us/preset: 
         platform.apolo.us/component: app
+        platform.apolo.us/preset: null
     spec:
       securityContext:
         {}
@@ -98,5 +97,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ["test-org-test-project-custom-deployment-b1aeaf65:"]
+      args: ["test-org-test-project-custom-deployment-b1aeaf65:80"]
   restartPolicy: Never

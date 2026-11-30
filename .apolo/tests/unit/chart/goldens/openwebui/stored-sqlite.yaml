@@ -47,23 +47,22 @@ spec:
   template:
     metadata:
       annotations:
-        
         platform.apolo.us/inject-storage: '[{"storage_uri": "storage://cluster/test-org/test-project/.apps/openwebui/test-org-test-project-openwebui-b1aeaf65",
           "mount_path": "/app/backend/data", "mount_mode": "rw"}]'
       labels:
-        application: "openwebui"
-        helm.sh/chart: custom-deployment-0.1.0
-        platform.apolo.us/app-id: "b1aeaf654526474ba22480d00e5b0109"
-        app.kubernetes.io/name: "custom-deployment"
-        app.kubernetes.io/instance: "test-org-test-project-openwebui-b1aeaf65"
-        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/instance: test-org-test-project-openwebui-b1aeaf65
         app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: custom-deployment
+        app.kubernetes.io/version: 1.16.0
+        application: openwebui
+        helm.sh/chart: custom-deployment-0.1.0
         module: main-app
+        platform.apolo.us/app-id: b1aeaf654526474ba22480d00e5b0109
+        platform.apolo.us/component: app
         platform.apolo.us/inject-storage: "true"
         platform.apolo.us/org: test-org
+        platform.apolo.us/preset: cpu-small
         platform.apolo.us/project: test-project
-        platform.apolo.us/preset: "cpu-small"
-        platform.apolo.us/component: app
     spec:
       securityContext:
         {}
@@ -187,5 +186,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ["test-org-test-project-openwebui-b1aeaf65-custom-deployment:"]
+      args: ["test-org-test-project-openwebui-b1aeaf65-custom-deployment:8080"]
   restartPolicy: Never

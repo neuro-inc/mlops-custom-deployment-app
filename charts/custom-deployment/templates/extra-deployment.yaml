@@ -65,10 +65,6 @@ spec:
           command:
             {{- toYaml .Values.extraDeployment.container.command | nindent 12 }}
           {{- end }}
-          {{- if .Values.extraDeployment.container.entrypoint }}
-          entrypoint:
-            {{- toYaml .Values.extraDeployment.container.entrypoint | nindent 12 }}
-          {{- end }}
           {{- if .Values.extraDeployment.container.args }}
           args:
             {{- toYaml .Values.extraDeployment.container.args | nindent 12 }}
