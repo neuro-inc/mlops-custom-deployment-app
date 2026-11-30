@@ -3,68 +3,68 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc
+  name: "test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
-  type: ClusterIP
+  type: "ClusterIP"
   ports:
-    - port: 80
+    - protocol: TCP
+      name: "http"
+      port: 80
       targetPort: 80
-      protocol: TCP
-      name: http
   selector:
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     module: main-app
 ---
 # Source: custom-deployment/templates/service.yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf65-custom-deploy
+  name: "test-org-test-project-service-deployment-b1aeaf65-custom-deploy"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
-  type: ClusterIP
+  type: "ClusterIP"
   ports:
-    - port: 80
-      targetPort: http
-      protocol: TCP
-      name: http
+    - protocol: TCP
+      name: "http"
+      targetPort: "http"
+      port: 80
   selector:
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     module: main-app
 ---
 # Source: custom-deployment/templates/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf65-custom-deploy
+  name: "test-org-test-project-service-deployment-b1aeaf65-custom-deploy"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: custom-deployment
-      app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+      app.kubernetes.io/name: "custom-deployment"
+      app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
       module: main-app
   template:
     metadata:
@@ -72,10 +72,10 @@ spec:
         
         {}
       labels:
-        application: custom-deployment
+        application: "custom-deployment"
         helm.sh/chart: custom-deployment-0.1.0
-        app.kubernetes.io/name: custom-deployment
-        app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+        app.kubernetes.io/name: "custom-deployment"
+        app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
         app.kubernetes.io/version: "1.16.0"
         app.kubernetes.io/managed-by: Helm
         module: main-app
@@ -95,11 +95,11 @@ spec:
               type: RuntimeDefault
           image: "nginx:latest"
           env:
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 80
-              protocol: TCP
-              name: http
+            - protocol: TCP
+              name: "http"
+              containerPort: 80
           resources:
             {}
 ---
@@ -107,12 +107,12 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc
+  name: "test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -120,24 +120,24 @@ spec:
     - host: "grpc.example.com"
       http:
         paths:
-          - path: /
-            pathType: Prefix
+          - path: "/"
+            pathType: "Prefix"
             backend:
               service:
-                name: test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc
+                name: "test-org-test-project-service-deployment-b1aeaf65-custom-d-grpc"
                 port:
-                  name: http
+                  name: "http"
 ---
 # Source: custom-deployment/templates/ingress.yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf65-custom-deploy
+  name: "test-org-test-project-service-deployment-b1aeaf65-custom-deploy"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -145,24 +145,24 @@ spec:
     - host: "app.example.com"
       http:
         paths:
-          - path: /
-            pathType: Prefix
+          - path: "/"
+            pathType: "Prefix"
             backend:
               service:
-                name: test-org-test-project-service-deployment-b1aeaf65-custom-deploy
+                name: "test-org-test-project-service-deployment-b1aeaf65-custom-deploy"
                 port:
-                  name: http
+                  name: "http"
 ---
 # Source: custom-deployment/templates/tests/test-connection.yaml
 apiVersion: v1
 kind: Pod
 metadata:
-  name: test-org-test-project-service-deployment-b1aeaf-test-connection
+  name: "test-org-test-project-service-deployment-b1aeaf-test-connection"
   labels:
-    application: custom-deployment
+    application: "custom-deployment"
     helm.sh/chart: custom-deployment-0.1.0
-    app.kubernetes.io/name: custom-deployment
-    app.kubernetes.io/instance: test-org-test-project-service-deployment-b1aeaf65
+    app.kubernetes.io/name: "custom-deployment"
+    app.kubernetes.io/instance: "test-org-test-project-service-deployment-b1aeaf65"
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   annotations:
@@ -172,5 +172,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ['test-org-test-project-service-deployment-b1aeaf65-custom-deploy:']
+      args: ["test-org-test-project-service-deployment-b1aeaf65-custom-deploy:"]
   restartPolicy: Never

@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: {{ (include "custom-deployment.fullname" .) | trunc 47 | trimSuffix "-" }}-test-connection
+  name: {{ printf "%s-test-connection" ((include "custom-deployment.fullname" .) | trunc 47 | trimSuffix "-") | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
   annotations:
@@ -11,5 +11,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ['{{ include "custom-deployment.fullname" . }}:{{ .Values.service.port }}']
+      args: [{{ printf "%s:%s" (include "custom-deployment.fullname" .) (.Values.service.port | default "" | toString) | quote }}]
   restartPolicy: Never

@@ -639,6 +639,49 @@ async def test_private_image_gets_a_pull_secret(setup_clients, minimal_inputs):
 
 
 @pytest.mark.parametrize(
+    "filecontents",
+    ['e30=" \n', "e30", "{}", "e30é=", "\n", "\r\n"],
+    ids=["quote", "no-padding", "json", "non-ascii", "newline-only", "crlf-only"],
+)
+async def test_pull_secret_that_is_not_base64_is_refused(
+    setup_clients, minimal_inputs, filecontents
+):
+    inputs = minimal_inputs.model_copy(
+        update={
+            "image": ContainerImage(
+                repository="registry.example.com/triton",
+                tag="custom",
+                imagepullsecret=DockerConfigModel(filecontents=filecontents),
+            )
+        }
+    )
+
+    with pytest.raises(ValueError, match="must be a base64-encoded Docker config"):
+        await generate(setup_clients, inputs)
+
+
+@pytest.mark.parametrize(
+    "filecontents", ["e3\n0=", "e30=\r\n"], ids=["wrapped", "trailing-newline"]
+)
+async def test_wrapped_pull_secret_is_passed_without_line_breaks(
+    setup_clients, minimal_inputs, filecontents
+):
+    inputs = minimal_inputs.model_copy(
+        update={
+            "image": ContainerImage(
+                repository="registry.example.com/triton",
+                tag="custom",
+                imagepullsecret=DockerConfigModel(filecontents=filecontents),
+            )
+        }
+    )
+
+    values = await generate(setup_clients, inputs)
+
+    assert values["dockerconfigjson"] == "e30="
+
+
+@pytest.mark.parametrize(
     ("args", "env"),
     [
         (["--model-control-mode=$(MODE)"], {"MODE": "explicit"}),
@@ -708,29 +751,10 @@ async def test_valid_env_names_are_accepted(setup_clients, minimal_inputs):
     assert [env["name"] for env in values["container"]["env"]] == ["_X", "aip_x1"]
 
 
-YAML_SCALAR_NAMES = [
-    spelling
-    for word in ("y", "yes", "n", "no", "true", "false", "on", "off", "null")
-    for spelling in (word, word.capitalize(), word.upper())
-]
-
-
-@pytest.mark.parametrize("name", YAML_SCALAR_NAMES)
-async def test_env_names_read_as_yaml_scalars_are_refused(
-    setup_clients, minimal_inputs, name
-):
-    inputs = minimal_inputs.model_copy(
-        update={"extra_env_vars": [Env(name=name, value="1")]}
-    )
-
-    with pytest.raises(ValueError, match="YAML reads it as a boolean or null"):
-        await generate(setup_clients, inputs)
-
-
-async def test_env_names_close_to_yaml_scalars_are_accepted(
+async def test_env_names_read_as_yaml_scalars_are_accepted(
     setup_clients, minimal_inputs
 ):
-    names = ["yES", "nULL", "Nil", "OFFSET", "Yes_"]
+    names = ["yes", "True", "OFF", "null", "yES", "nULL", "Nil", "OFFSET", "Yes_"]
     inputs = minimal_inputs.model_copy(
         update={"extra_env_vars": [Env(name=name, value="1") for name in names]}
     )

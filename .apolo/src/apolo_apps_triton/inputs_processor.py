@@ -1,3 +1,4 @@
+import base64
 import re
 import typing as t
 import unicodedata
@@ -56,11 +57,6 @@ HEALTH_API = "health"
 VARIABLE_REFERENCE = "$("
 VERTEX_AI_ENV_PREFIX = "AIP_"
 ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-YAML_SCALAR_ENV_NAMES = frozenset(
-    spelling
-    for word in ("y", "yes", "n", "no", "true", "false", "on", "off", "null")
-    for spelling in (word, word.capitalize(), word.upper())
-)
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 STORAGE_PREFIX = "storage:"
 ENCODED_SEPARATOR_RE = re.compile(r"%2[EeFf]")
@@ -327,13 +323,6 @@ def _check_env_names(input_: TritonAppInputs) -> None:
                 "letter or '_' and contain only letters, digits and '_'"
             )
             raise ValueError(msg)
-        if env_var.name in YAML_SCALAR_ENV_NAMES:
-            msg = (
-                f"Environment variable name {env_var.name!r} is not allowed: "
-                "the chart writes names unquoted and YAML reads it as a boolean "
-                "or null"
-            )
-            raise ValueError(msg)
         if env_var.name.startswith(VERTEX_AI_ENV_PREFIX):
             msg = (
                 f"Environment variable {env_var.name} is not allowed: with AIP_MODE "
@@ -341,6 +330,17 @@ def _check_env_names(input_: TritonAppInputs) -> None:
                 "not serve the HTTP and gRPC endpoints of the app"
             )
             raise ValueError(msg)
+
+
+def _clean_dockerconfig(filecontents: str) -> str:
+    cleaned = filecontents.replace("\n", "").replace("\r", "")
+    try:
+        if not base64.b64decode(cleaned, validate=True):
+            raise ValueError
+    except ValueError:
+        msg = "Image pull secret must be a base64-encoded Docker config"
+        raise ValueError(msg) from None
+    return cleaned
 
 
 async def _get_image(
@@ -522,6 +522,9 @@ class TritonAppChartValueProcessor(BaseChartValueProcessor[TritonAppInputs]):
         dockerconfig = await resolve_image_dockerconfig(
             client=self.client, image=image, sa_name=f"triton-{app_name}"
         )
+        dockerconfigjson = (
+            _clean_dockerconfig(dockerconfig.filecontents) if dockerconfig else None
+        )
 
         return {
             "fullnameOverride": get_fullname(app_id),
@@ -536,7 +539,7 @@ class TritonAppChartValueProcessor(BaseChartValueProcessor[TritonAppInputs]):
                 **image_values,
                 "pullPolicy": image.pull_policy.value,
             },
-            "dockerconfigjson": dockerconfig.filecontents if dockerconfig else None,
+            "dockerconfigjson": dockerconfigjson,
             "resources": extra_values["resources"],
             "tolerations": extra_values["tolerations"],
             "affinity": extra_values["affinity"],

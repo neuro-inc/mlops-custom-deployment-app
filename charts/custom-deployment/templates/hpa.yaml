@@ -2,16 +2,20 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "custom-deployment.fullname" . }}
+  name: {{ include "custom-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "custom-deployment.fullname" . }}
-  minReplicas: {{ .Values.autoscaling.minReplicas }}
-  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+    name: {{ include "custom-deployment.fullname" . | quote }}
+  {{- if not (kindIs "invalid" .Values.autoscaling.minReplicas) }}
+  minReplicas: {{ include "custom-deployment.integer" (list .Values.autoscaling.minReplicas "autoscaling.minReplicas") }}
+  {{- end }}
+  {{- if not (kindIs "invalid" .Values.autoscaling.maxReplicas) }}
+  maxReplicas: {{ include "custom-deployment.integer" (list .Values.autoscaling.maxReplicas "autoscaling.maxReplicas") }}
+  {{- end }}
   metrics:
     {{- if .Values.autoscaling.target_cpu_utilization_percentage }}
     - type: Resource
@@ -19,7 +23,7 @@ spec:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.target_cpu_utilization_percentage }}
+          averageUtilization: {{ include "custom-deployment.integer" (list .Values.autoscaling.target_cpu_utilization_percentage "autoscaling.target_cpu_utilization_percentage") }}
     {{- end }}
     {{- if .Values.autoscaling.target_memory_utilization_percentage }}
     - type: Resource
@@ -27,6 +31,6 @@ spec:
         name: memory
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.target_memory_utilization_percentage }}
+          averageUtilization: {{ include "custom-deployment.integer" (list .Values.autoscaling.target_memory_utilization_percentage "autoscaling.target_memory_utilization_percentage") }}
     {{- end }}
 {{- end }}

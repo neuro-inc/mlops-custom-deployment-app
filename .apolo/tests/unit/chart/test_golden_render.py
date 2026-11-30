@@ -751,15 +751,593 @@ def test_invalid_extra_services_fail_to_render(
     assert error in exc_info.value.stderr
 
 
-def test_docker_config_renders_one_secret(tmp_path: Path) -> None:
-    docker_config = 'e30=" \n'
+YAML_CHARACTERS = "x: 'y'\n- \"z\" #{w}\n---\nkind: v"
+PLAIN = "plain"
+NUMBER = "8080"
+
+
+def render_objects(tmp_path: Path, values: dict[str, Any]) -> list[dict[str, Any]]:
     values_path = tmp_path / "values.json"
-    values_path.write_text(json.dumps({"dockerconfigjson": docker_config}))
-    secrets = [
+    values_path.write_text(json.dumps(values))
+    return [
         document
         for document in yaml.safe_load_all(render(kube_app_name("chart"), values_path))
-        if document and document["kind"] == "Secret"
+        if document
+    ]
+
+
+def find_object(
+    objects: list[dict[str, Any]], kind: str, module: str | None = None
+) -> dict[str, Any]:
+    [found] = [
+        item
+        for item in objects
+        if item["kind"] == kind
+        and item["metadata"].get("labels", {}).get("module") == module
+    ]
+    return found
+
+
+def replace_value(values: Any, old: str, new: str) -> Any:
+    if isinstance(values, dict):
+        return {
+            replace_value(key, old, new): replace_value(value, old, new)
+            for key, value in values.items()
+        }
+    if isinstance(values, list):
+        return [replace_value(item, old, new) for item in values]
+    return new if values == old else values
+
+
+def main_container(objects: list[dict[str, Any]]) -> dict[str, Any]:
+    return find_object(objects, "Deployment")["spec"]["template"]["spec"]["containers"][
+        0
+    ]
+
+
+def extra_container(objects: list[dict[str, Any]]) -> dict[str, Any]:
+    return find_object(objects, "Deployment", "extra-deployment")["spec"]["template"][
+        "spec"
+    ]["containers"][0]
+
+
+def extra_deployment(**fields: Any) -> dict[str, Any]:
+    return {"extraDeployment": {"enabled": True, **fields}}
+
+
+def extra_service(**fields: Any) -> dict[str, Any]:
+    return {
+        "service": {"enabled": False},
+        "extraServices": [
+            {"name": "grpc", "ports": [{"name": "grpc", "containerPort": 9000}]}
+            | fields
+        ],
+    }
+
+
+def extra_ingress(**fields: Any) -> dict[str, Any]:
+    path = {"path": "/", "pathType": "Prefix", "portName": "grpc"} | fields
+    return extra_service(
+        ingress={
+            "enabled": True,
+            "className": "traefik",
+            "hosts": [{"host": "grpc.example.com", "paths": [path]}],
+        }
+    )
+
+
+def main_ingress(**fields: Any) -> dict[str, Any]:
+    path = {"path": "/", "pathType": "Prefix", "portName": "http"} | fields
+    return {
+        "ingress": {
+            "enabled": True,
+            "className": "traefik",
+            "hosts": [{"host": "app.example.com", "paths": [path]}],
+        }
+    }
+
+
+Y = YAML_CHARACTERS
+SCALAR_CASES = [
+    (
+        "env-name",
+        {"container": {"env": [{"name": Y, "value": "1"}]}},
+        lambda objects: main_container(objects)["env"][0]["name"],
+        Y,
+    ),
+    (
+        "container-port-name",
+        {"service": {"enabled": True, "ports": [{"name": Y, "containerPort": 80}]}},
+        lambda objects: main_container(objects)["ports"][0]["name"],
+        Y,
+    ),
+    (
+        "service-port-name",
+        {"service": {"enabled": True, "ports": [{"name": Y, "containerPort": 80}]}},
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0]["name"],
+        Y,
+    ),
+    (
+        "service-target-port",
+        {"service": {"enabled": True, "ports": [{"name": Y, "containerPort": 80}]}},
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0][
+            "targetPort"
+        ],
+        Y,
+    ),
+    (
+        "service-type",
+        {"service": {"enabled": True, "type": Y}},
+        lambda objects: find_object(objects, "Service")["spec"]["type"],
+        Y,
+    ),
+    (
+        "image-repository",
+        {"image": {"repository": Y, "tag": "1"}},
+        lambda objects: main_container(objects)["image"],
+        f"{Y}:1",
+    ),
+    (
+        "image-tag",
+        {"image": {"repository": "nginx", "tag": Y}},
+        lambda objects: main_container(objects)["image"],
+        f"nginx:{Y}",
+    ),
+    (
+        "image-number-tag",
+        {"image": {"repository": "nginx", "tag": 3}},
+        lambda objects: main_container(objects)["image"],
+        "nginx:3",
+    ),
+    (
+        "extra-deployment-image-number-tag",
+        extra_deployment(image={"repository": "nginx", "tag": 3}),
+        lambda objects: extra_container(objects)["image"],
+        "nginx:3",
+    ),
+    (
+        "image-digest",
+        {"image": {"repository": "nginx", "digest": Y}},
+        lambda objects: main_container(objects)["image"],
+        f"nginx@{Y}",
+    ),
+    (
+        "image-pull-policy",
+        {"image": {"repository": "nginx", "pullPolicy": Y}},
+        lambda objects: main_container(objects)["imagePullPolicy"],
+        Y,
+    ),
+    (
+        "config-map-key",
+        {"configMap": {"enabled": True, "name": "config", "data": {Y: "v"}}},
+        lambda objects: list(find_object(objects, "ConfigMap")["data"]),
+        [Y],
+    ),
+    (
+        "config-map-name",
+        {"configMap": {"enabled": True, "name": Y, "data": {"k": "v"}}},
+        lambda objects: find_object(objects, "ConfigMap")["metadata"]["name"],
+        Y,
+    ),
+    (
+        "pvc-storage-class",
+        {
+            "persistentVolumeClaims": [
+                {"name": "data", "size": "1Gi", "storageClassName": Y}
+            ]
+        },
+        lambda objects: find_object(objects, "PersistentVolumeClaim")["spec"][
+            "storageClassName"
+        ],
+        Y,
+    ),
+    (
+        "application-label",
+        {"labels": {"application": Y}},
+        lambda objects: find_object(objects, "Deployment")["metadata"]["labels"][
+            "application"
+        ],
+        Y,
+    ),
+    (
+        "preset-label",
+        {"preset_name": Y},
+        lambda objects: find_object(objects, "Deployment")["spec"]["template"][
+            "metadata"
+        ]["labels"]["platform.apolo.us/preset"],
+        Y,
+    ),
+    (
+        "name-override",
+        {"nameOverride": Y},
+        lambda objects: find_object(objects, "Deployment")["metadata"]["labels"][
+            "app.kubernetes.io/name"
+        ],
+        Y,
+    ),
+    (
+        "fullname-override",
+        {"fullnameOverride": Y},
+        lambda objects: find_object(objects, "Deployment")["metadata"]["name"],
+        Y,
+    ),
+    (
+        "storage-mounts",
+        {"storageMounts": [{"path": Y}], "podAnnotations": {"a": "b"}},
+        lambda objects: find_object(objects, "Deployment")["spec"]["template"][
+            "metadata"
+        ]["annotations"]["platform.apolo.us/inject-storage"],
+        json.dumps([{"path": Y}], separators=(",", ":")),
+    ),
+    (
+        "ingress-class",
+        main_ingress() | {"ingress": main_ingress()["ingress"] | {"className": Y}},
+        lambda objects: find_object(objects, "Ingress")["spec"]["ingressClassName"],
+        Y,
+    ),
+    (
+        "ingress-path",
+        main_ingress(path=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["path"],
+        Y,
+    ),
+    (
+        "ingress-path-type",
+        main_ingress(pathType=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["pathType"],
+        Y,
+    ),
+    (
+        "ingress-port-name",
+        main_ingress(portName=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["backend"]["service"]["port"]["name"],
+        Y,
+    ),
+    (
+        "extra-deployment-env-name",
+        extra_deployment(container={"env": [{"name": Y, "value": "1"}]}),
+        lambda objects: extra_container(objects)["env"][0]["name"],
+        Y,
+    ),
+    (
+        "extra-deployment-image",
+        extra_deployment(image={"repository": Y, "tag": "1"}),
+        lambda objects: extra_container(objects)["image"],
+        f"{Y}:1",
+    ),
+    (
+        "extra-deployment-pull-policy",
+        extra_deployment(image={"repository": "nginx", "pullPolicy": Y}),
+        lambda objects: extra_container(objects)["imagePullPolicy"],
+        Y,
+    ),
+    (
+        "extra-deployment-port-name",
+        extra_deployment(
+            service={"enabled": True, "ports": [{"name": Y, "containerPort": 80}]}
+        ),
+        lambda objects: extra_container(objects)["ports"][0]["name"],
+        Y,
+    ),
+    (
+        "extra-deployment-service-port-name",
+        extra_deployment(
+            service={"enabled": True, "ports": [{"name": Y, "containerPort": 80}]}
+        ),
+        lambda objects: find_object(objects, "Service", "extra-deployment")["spec"][
+            "ports"
+        ][0]["name"],
+        Y,
+    ),
+    (
+        "extra-deployment-service-type",
+        extra_deployment(service={"enabled": True, "type": Y}),
+        lambda objects: find_object(objects, "Service", "extra-deployment")["spec"][
+            "type"
+        ],
+        Y,
+    ),
+    (
+        "extra-deployment-config-map-key",
+        extra_deployment(configMap={"enabled": True, "data": {Y: "v"}}),
+        lambda objects: list(
+            find_object(objects, "ConfigMap", "extra-deployment")["data"]
+        ),
+        [Y],
+    ),
+    (
+        "extra-deployment-config-map-name",
+        extra_deployment(configMap={"enabled": True, "name": Y, "data": {"k": "v"}}),
+        lambda objects: find_object(objects, "ConfigMap", "extra-deployment")[
+            "metadata"
+        ]["name"],
+        Y,
+    ),
+    (
+        "extra-deployment-name-override",
+        extra_deployment(nameOverride=Y),
+        lambda objects: find_object(objects, "Deployment", "extra-deployment")[
+            "metadata"
+        ]["name"],
+        Y,
+    ),
+    (
+        "extra-service-type",
+        extra_service(type=Y),
+        lambda objects: find_object(objects, "Service")["spec"]["type"],
+        Y,
+    ),
+    (
+        "extra-service-port-name",
+        extra_service(ports=[{"name": Y, "containerPort": 9000}]),
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0]["name"],
+        Y,
+    ),
+    (
+        "extra-service-name",
+        extra_service(name=Y),
+        lambda objects: find_object(objects, "Service")["metadata"]["name"].endswith(
+            f"-{Y}"
+        ),
+        True,
+    ),
+    (
+        "extra-service-ingress-class",
+        extra_service(
+            ingress={
+                "enabled": True,
+                "className": Y,
+                "hosts": [
+                    {
+                        "host": "grpc.example.com",
+                        "paths": [
+                            {"path": "/", "pathType": "Prefix", "portName": "grpc"}
+                        ],
+                    }
+                ],
+            }
+        ),
+        lambda objects: find_object(objects, "Ingress")["spec"]["ingressClassName"],
+        Y,
+    ),
+    (
+        "extra-service-ingress-path",
+        extra_ingress(path=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["path"],
+        Y,
+    ),
+    (
+        "extra-service-ingress-path-type",
+        extra_ingress(pathType=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["pathType"],
+        Y,
+    ),
+    (
+        "extra-service-ingress-port-name",
+        extra_ingress(portName=Y),
+        lambda objects: find_object(objects, "Ingress")["spec"]["rules"][0]["http"][
+            "paths"
+        ][0]["backend"]["service"]["port"]["name"],
+        Y,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("values", "field", "expected"),
+    [pytest.param(*case[1:], id=case[0]) for case in SCALAR_CASES],
+)
+def test_yaml_characters_in_values_render_as_one_scalar(
+    tmp_path: Path,
+    values: dict[str, Any],
+    field: Any,
+    expected: Any,
+) -> None:
+    objects = render_objects(tmp_path, values)
+    plain = render_objects(tmp_path, replace_value(values, Y, PLAIN))
+
+    assert [item["kind"] for item in objects] == [item["kind"] for item in plain]
+    assert field(objects) == expected
+
+
+def hpa_target(objects: list[dict[str, Any]]) -> dict[str, Any]:
+    metrics = find_object(objects, "HorizontalPodAutoscaler")["spec"]["metrics"]
+    return metrics[0]["resource"]["target"] if metrics else {}
+
+
+def autoscaling(**fields: Any) -> dict[str, Any]:
+    return {
+        "autoscaling": {
+            "enabled": True,
+            "minReplicas": 1,
+            "maxReplicas": 2,
+            "target_cpu_utilization_percentage": 80,
+        }
+        | fields
+    }
+
+
+NUMBER_CASES = [
+    (
+        "container-port",
+        {"service": {"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}},
+        lambda objects: main_container(objects)["ports"][0],
+        "containerPort",
+        "service.ports[].containerPort",
+    ),
+    (
+        "service-port",
+        {"service": {"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}},
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "port",
+        "service.ports[].containerPort",
+    ),
+    (
+        "replicas",
+        {"replicaCount": Y},
+        lambda objects: find_object(objects, "Deployment")["spec"],
+        "replicas",
+        "replicaCount",
+    ),
+    (
+        "autoscaling-min-replicas",
+        autoscaling(minReplicas=Y),
+        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"],
+        "minReplicas",
+        "autoscaling.minReplicas",
+    ),
+    (
+        "autoscaling-max-replicas",
+        autoscaling(maxReplicas=Y),
+        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"],
+        "maxReplicas",
+        "autoscaling.maxReplicas",
+    ),
+    (
+        "autoscaling-cpu",
+        autoscaling(target_cpu_utilization_percentage=Y),
+        hpa_target,
+        "averageUtilization",
+        "autoscaling.target_cpu_utilization_percentage",
+    ),
+    (
+        "autoscaling-memory",
+        autoscaling(
+            target_cpu_utilization_percentage=None,
+            target_memory_utilization_percentage=Y,
+        ),
+        hpa_target,
+        "averageUtilization",
+        "autoscaling.target_memory_utilization_percentage",
+    ),
+    (
+        "extra-deployment-replicas",
+        extra_deployment(replicaCount=Y),
+        lambda objects: find_object(objects, "Deployment", "extra-deployment")["spec"],
+        "replicas",
+        "extraDeployment.replicaCount",
+    ),
+    (
+        "extra-deployment-container-port",
+        extra_deployment(
+            service={"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}
+        ),
+        lambda objects: extra_container(objects)["ports"][0],
+        "containerPort",
+        "extraDeployment.service.ports[].containerPort",
+    ),
+    (
+        "extra-deployment-service-port",
+        extra_deployment(
+            service={"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}
+        ),
+        lambda objects: find_object(objects, "Service", "extra-deployment")["spec"][
+            "ports"
+        ][0],
+        "port",
+        "extraDeployment.service.ports[].containerPort",
+    ),
+    (
+        "extra-service-port",
+        extra_service(ports=[{"name": "grpc", "containerPort": Y}]),
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "port",
+        "extraServices[].ports[].containerPort",
+    ),
+    (
+        "extra-service-target-port",
+        extra_service(ports=[{"name": "grpc", "containerPort": Y}]),
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "targetPort",
+        "extraServices[].ports[].containerPort",
+    ),
+]
+
+
+@pytest.mark.parametrize("number", [8080, 8080.0, "8080"], ids=["int", "float", "str"])
+@pytest.mark.parametrize(
+    ("values", "parent", "key"),
+    [pytest.param(*case[1:4], id=case[0]) for case in NUMBER_CASES],
+)
+def test_integer_values_render_as_integers(
+    tmp_path: Path, values: dict[str, Any], parent: Any, key: str, number: Any
+) -> None:
+    objects = render_objects(tmp_path, replace_value(values, Y, number))
+
+    assert parent(objects)[key] == 8080
+
+
+@pytest.mark.parametrize(
+    "value",
+    [Y, 1.5, True, "08", "010", "9" * 20, 1e20],
+    ids=["text", "fraction", "bool", "leading-zero", "octal", "long", "large-float"],
+)
+@pytest.mark.parametrize(
+    ("values", "name"),
+    [pytest.param(case[1], case[4], id=case[0]) for case in NUMBER_CASES],
+)
+def test_values_that_are_not_integers_fail_to_render(
+    tmp_path: Path, values: dict[str, Any], name: str, value: Any
+) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(json.dumps(replace_value(values, Y, value)))
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        render(kube_app_name("chart"), values_path)
+    assert f"{name} must be an integer" in exc_info.value.stderr
+
+
+@pytest.mark.parametrize(
+    ("values", "parent", "key"),
+    [pytest.param(*case[1:4], id=case[0]) for case in NUMBER_CASES],
+)
+def test_null_integer_values_are_left_out(
+    tmp_path: Path, values: dict[str, Any], parent: Any, key: str
+) -> None:
+    objects = render_objects(tmp_path, replace_value(values, Y, None))
+
+    assert key not in parent(objects)
+
+
+@pytest.mark.parametrize(
+    "docker_config",
+    ['e30=" \n', "e30", "{}", "e30é=", "\n", "\r\n"],
+    ids=["quote", "no-padding", "json", "non-ascii", "newline-only", "crlf-only"],
+)
+def test_docker_config_that_is_not_base64_fails_to_render(
+    tmp_path: Path, docker_config: str
+) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(json.dumps({"dockerconfigjson": docker_config}))
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        render(kube_app_name("chart"), values_path)
+    assert "dockerconfigjson must be base64" in exc_info.value.stderr
+
+
+@pytest.mark.parametrize(
+    "docker_config",
+    [
+        DOCKER_CONFIG,
+        f"{DOCKER_CONFIG[:40]}\n{DOCKER_CONFIG[40:]}\n",
+        f"{DOCKER_CONFIG[:40]}\r\n{DOCKER_CONFIG[40:]}",
+    ],
+    ids=["one-line", "wrapped", "wrapped-crlf"],
+)
+def test_docker_config_renders_one_secret(tmp_path: Path, docker_config: str) -> None:
+    secrets = [
+        item
+        for item in render_objects(tmp_path, {"dockerconfigjson": docker_config})
+        if item["kind"] == "Secret"
     ]
     assert [secret["data"][".dockerconfigjson"] for secret in secrets] == [
-        docker_config
+        DOCKER_CONFIG
     ]

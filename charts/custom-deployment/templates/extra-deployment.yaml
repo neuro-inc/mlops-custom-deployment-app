@@ -2,7 +2,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "extra-deployment.fullname" . }}
+  name: {{ include "extra-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
     module: extra-deployment
@@ -10,8 +10,8 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  {{- if not .Values.extraDeployment.autoscaling.enabled }}
-  replicas: {{ .Values.extraDeployment.replicaCount }}
+  {{- if and (not .Values.extraDeployment.autoscaling.enabled) (not (kindIs "invalid" .Values.extraDeployment.replicaCount)) }}
+  replicas: {{ include "custom-deployment.integer" (list .Values.extraDeployment.replicaCount "extraDeployment.replicaCount") }}
   {{- end }}
   selector:
     matchLabels:
@@ -35,13 +35,13 @@ spec:
       securityContext:
         {{- toYaml .Values.extraDeployment.podSecurityContext | nindent 8 }}
       containers:
-        - name: {{ include "extra-deployment.fullname" . }}
+        - name: {{ include "extra-deployment.fullname" . | quote }}
           securityContext:
             {{- toYaml .Values.extraDeployment.securityContext | nindent 12 }}
-          image: "{{ .Values.extraDeployment.image.repository }}:{{ .Values.extraDeployment.image.tag | default "latest" }}"
+          image: {{ printf "%s:%s" (toString .Values.extraDeployment.image.repository) (.Values.extraDeployment.image.tag | default "latest" | toString) | quote }}
           env:
             {{- range .Values.extraDeployment.container.env }}
-              - name: {{ .name }}
+              - name: {{ .name | quote }}
                 {{- if kindIs "string" .value }}
                 value: {{ .value | quote }}
                 {{- else }}
@@ -54,13 +54,13 @@ spec:
             {{- end }}
             {{- if .Values.extraDeployment.includeMainDeploymentInfo }}
               - name: MAIN_APP_DEPLOYMENT_NAME
-                value: {{ include "custom-deployment.fullname" . }}
+                value: {{ include "custom-deployment.fullname" . | quote }}
               - name: MAIN_APP_DEPLOYMENT_NAMESPACE
-                value: {{ .Release.Namespace }}
+                value: {{ .Release.Namespace | quote }}
               - name: MAIN_APP_RELEASE_NAME
-                value: {{ .Release.Name }}
+                value: {{ .Release.Name | quote }}
             {{- end }}
-          imagePullPolicy: {{ .Values.extraDeployment.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.extraDeployment.image.pullPolicy | quote }}
           {{- if .Values.extraDeployment.container.command }}
           command:
             {{- toYaml .Values.extraDeployment.container.command | nindent 12 }}
@@ -75,9 +75,11 @@ spec:
           {{- end }}
           ports:
             {{- range .Values.extraDeployment.service.ports }}
-            - containerPort: {{ .containerPort }}
-              protocol: TCP
-              name: {{ .name }}
+            - protocol: TCP
+              name: {{ .name | quote }}
+              {{- if not (kindIs "invalid" .containerPort) }}
+              containerPort: {{ include "custom-deployment.integer" (list .containerPort "extraDeployment.service.ports[].containerPort") }}
+              {{- end }}
             {{- end }}
           {{- if .Values.extraDeployment.health_checks }}
           {{- if .Values.extraDeployment.health_checks.livenessProbe }}
@@ -120,14 +122,14 @@ spec:
       {{- end }}
       {{- if .Values.extraDeployment.dockerconfigjson }}
       imagePullSecrets:
-        - name: {{ include "custom-deployment.dockerconfig-secret-name" . }}
+        - name: {{ include "custom-deployment.dockerconfig-secret-name" . | quote }}
       {{- end }}
 {{- if .Values.extraDeployment.service.enabled }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "extra-deployment.fullname" . }}
+  name: {{ include "extra-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
     module: extra-deployment
@@ -135,13 +137,15 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  type: {{ .Values.extraDeployment.service.type }}
+  type: {{ .Values.extraDeployment.service.type | quote }}
   ports:
     {{- range .Values.extraDeployment.service.ports }}
-    - port: {{ .containerPort }}
-      targetPort: {{ .name }}
-      protocol: TCP
-      name: {{ .name }}
+    - protocol: TCP
+      name: {{ .name | quote }}
+      targetPort: {{ .name | quote }}
+      {{- if not (kindIs "invalid" .containerPort) }}
+      port: {{ include "custom-deployment.integer" (list .containerPort "extraDeployment.service.ports[].containerPort") }}
+      {{- end }}
     {{- end }}
   selector:
     {{- include "custom-deployment.selectorLabels" . | nindent 4 }}
@@ -152,7 +156,7 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ .Values.extraDeployment.configMap.name | default (include "extra-deployment.fullname" .) }}
+  name: {{ .Values.extraDeployment.configMap.name | default (include "extra-deployment.fullname" .) | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
     module: extra-deployment
@@ -161,7 +165,7 @@ metadata:
     {{- end }}
 data:
 {{- range $key, $value := .Values.extraDeployment.configMap.data }}
-  {{ $key }}: {{ $value | quote }}
+  {{ $key | quote }}: {{ $value | quote }}
 {{- end }}
 {{- end }}
 {{- end }}

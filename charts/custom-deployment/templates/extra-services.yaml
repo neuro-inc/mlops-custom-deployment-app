@@ -19,7 +19,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $name }}
+  name: {{ $name | quote }}
   labels:
     {{- include "custom-deployment.labels" $ | nindent 4 }}
   {{- with .annotations }}
@@ -27,13 +27,15 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  type: {{ .type | default "ClusterIP" }}
+  type: {{ .type | default "ClusterIP" | quote }}
   ports:
     {{- range .ports }}
-    - port: {{ .containerPort }}
-      targetPort: {{ .containerPort }}
-      protocol: TCP
-      name: {{ .name }}
+    - protocol: TCP
+      name: {{ .name | quote }}
+      {{- if not (kindIs "invalid" .containerPort) }}
+      port: {{ include "custom-deployment.integer" (list .containerPort "extraServices[].ports[].containerPort") }}
+      targetPort: {{ include "custom-deployment.integer" (list .containerPort "extraServices[].ports[].containerPort") }}
+      {{- end }}
     {{- end }}
   selector:
     {{- include "custom-deployment.selectorLabels" $ | nindent 4 }}
@@ -43,7 +45,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ $name }}
+  name: {{ $name | quote }}
   labels:
     {{- include "custom-deployment.labels" $ | nindent 4 }}
   {{- with .ingress.annotations }}
@@ -52,7 +54,7 @@ metadata:
   {{- end }}
 spec:
   {{- with .ingress.className }}
-  ingressClassName: {{ . }}
+  ingressClassName: {{ . | quote }}
   {{- end }}
   rules:
     {{- range .ingress.hosts }}
@@ -60,13 +62,13 @@ spec:
       http:
         paths:
           {{- range .paths }}
-          - path: {{ .path }}
-            pathType: {{ .pathType }}
+          - path: {{ .path | quote }}
+            pathType: {{ .pathType | quote }}
             backend:
               service:
-                name: {{ $name }}
+                name: {{ $name | quote }}
                 port:
-                  name: {{ .portName }}
+                  name: {{ .portName | quote }}
           {{- end }}
     {{- end }}
 {{- end }}
