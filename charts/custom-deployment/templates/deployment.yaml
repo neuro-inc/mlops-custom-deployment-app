@@ -27,9 +27,8 @@ spec:
       {{- end }}
       annotations:
         {{- toYaml $annotations | nindent 8 }}
-      {{- $labels := fromYaml (include "custom-deployment.labels" .) }}
-      {{- $_ := set $labels "module" "main-app" }}
-      {{- $labels = mergeOverwrite $labels (deepCopy (.Values.podLabels | default dict)) (fromYaml (include "custom-deployment.apoloPodLabels" .)) }}
+      {{- $labels := deepCopy (.Values.podLabels | default dict) }}
+      {{- $labels = mergeOverwrite $labels (fromYaml (include "custom-deployment.labels" .)) (dict "module" "main-app") (fromYaml (include "custom-deployment.apoloPodLabels" .)) }}
       labels:
         {{- toYaml $labels | nindent 8 }}
     spec:

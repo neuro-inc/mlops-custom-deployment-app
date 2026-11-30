@@ -1364,6 +1364,9 @@ def test_pod_labels_appear_once_and_chart_labels_win(tmp_path: Path) -> None:
                 "podLabels": {
                     "platform.apolo.us/preset": "other",
                     "platform.apolo.us/component": "app",
+                    "module": "other",
+                    "app.kubernetes.io/instance": "other",
+                    "app.kubernetes.io/name": "other",
                     "team": "ml",
                 },
             }
@@ -1383,6 +1386,8 @@ def test_pod_labels_appear_once_and_chart_labels_win(tmp_path: Path) -> None:
     assert labels["platform.apolo.us/component"] == "app"
     assert labels["team"] == "ml"
     assert labels["module"] == "main-app"
+    assert labels["app.kubernetes.io/instance"] == kube_app_name("chart")
+    assert labels["app.kubernetes.io/name"] == "custom-deployment"
 
 
 @pytest.mark.parametrize(
@@ -1494,3 +1499,15 @@ def test_storage_mounts_render_as_one_string_annotation(
 def test_ingress_without_hosts_is_left_out(tmp_path: Path, hosts: Any) -> None:
     objects = render_objects(tmp_path, {"ingress": {"enabled": True, "hosts": hosts}})
     assert "Ingress" not in [item["kind"] for item in objects]
+
+
+@pytest.mark.parametrize(
+    ("service", "kinds"),
+    [({"enabled": True}, {"Service", "Ingress"}), ({"enabled": False}, set())],
+    ids=["service-on", "service-off"],
+)
+def test_ingress_needs_the_service(
+    tmp_path: Path, service: dict[str, Any], kinds: set[str]
+) -> None:
+    objects = render_objects(tmp_path, {"service": service} | main_ingress())
+    assert {item["kind"] for item in objects} & {"Service", "Ingress"} == kinds

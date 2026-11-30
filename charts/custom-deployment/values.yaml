@@ -96,6 +96,8 @@ autoscaling:
   enabled: false
   minReplicas: 1
   maxReplicas: 100
+  min_replicas: null
+  max_replicas: null
   target_cpu_utilization_percentage: 80
   # target_memory_utilization_percentage: 80
 
