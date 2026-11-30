@@ -640,8 +640,8 @@ async def test_private_image_gets_a_pull_secret(setup_clients, minimal_inputs):
 
 @pytest.mark.parametrize(
     "filecontents",
-    ['e30=" \n', "e30", "{}", "e30é="],
-    ids=["quote", "no-padding", "json", "non-ascii"],
+    ['e30=" \n', "e30", "{}", "e30é=", "\n", "\r\n"],
+    ids=["quote", "no-padding", "json", "non-ascii", "newline-only", "crlf-only"],
 )
 async def test_pull_secret_that_is_not_base64_is_refused(
     setup_clients, minimal_inputs, filecontents

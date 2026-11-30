@@ -335,7 +335,8 @@ def _check_env_names(input_: TritonAppInputs) -> None:
 def _clean_dockerconfig(filecontents: str) -> str:
     cleaned = filecontents.replace("\n", "").replace("\r", "")
     try:
-        base64.b64decode(cleaned, validate=True)
+        if not base64.b64decode(cleaned, validate=True):
+            raise ValueError
     except ValueError:
         msg = "Image pull secret must be a base64-encoded Docker config"
         raise ValueError(msg) from None

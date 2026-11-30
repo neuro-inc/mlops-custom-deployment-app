@@ -1277,7 +1277,11 @@ def test_integer_values_render_as_integers(
     assert parent(objects)[key] == 8080
 
 
-@pytest.mark.parametrize("value", [Y, 1.5, True], ids=["text", "fraction", "bool"])
+@pytest.mark.parametrize(
+    "value",
+    [Y, 1.5, True, "08", "010", "9" * 20, 1e20],
+    ids=["text", "fraction", "bool", "leading-zero", "octal", "long", "large-float"],
+)
 @pytest.mark.parametrize(
     ("values", "name"),
     [pytest.param(case[1], case[4], id=case[0]) for case in NUMBER_CASES],
@@ -1306,8 +1310,8 @@ def test_null_integer_values_are_left_out(
 
 @pytest.mark.parametrize(
     "docker_config",
-    ['e30=" \n', "e30", "{}", "e30é="],
-    ids=["quote", "no-padding", "json", "non-ascii"],
+    ['e30=" \n', "e30", "{}", "e30é=", "\n", "\r\n"],
+    ids=["quote", "no-padding", "json", "non-ascii", "newline-only", "crlf-only"],
 )
 def test_docker_config_that_is_not_base64_fails_to_render(
     tmp_path: Path, docker_config: str

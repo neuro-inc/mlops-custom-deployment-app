@@ -25,7 +25,7 @@ If release name contains chart name it will be used as a full name.
 
 {{- define "custom-deployment.integer" -}}
 {{- $value := index . 0 }}
-{{- if or (kindIs "int" $value) (kindIs "int64" $value) (and (kindIs "float64" $value) (eq $value (floor $value))) (and (kindIs "string" $value) (regexMatch "^-?[0-9]+$" $value)) }}
+{{- if and (or (kindIs "int" $value) (kindIs "int64" $value) (kindIs "float64" $value) (kindIs "string" $value)) (regexMatch "^-?(0|[1-9][0-9]{0,17})$" (toString $value)) }}
 {{- int64 $value }}
 {{- else }}
 {{- fail (printf "%s must be an integer" (index . 1)) }}
