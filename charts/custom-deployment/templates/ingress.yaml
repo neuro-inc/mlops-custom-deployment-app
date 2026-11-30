@@ -2,7 +2,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "custom-deployment.fullname" . }}
+  name: {{ include "custom-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" $ | nindent 4 }}
   {{- with .Values.ingress.annotations }}
@@ -11,7 +11,7 @@ metadata:
   {{- end }}
 spec:
   {{- if and .Values.ingress.className (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion) }}
-  ingressClassName: {{ .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className | quote }}
   {{- end }}
   rules:
   {{- if .Values.ingress.hosts }}
@@ -20,13 +20,13 @@ spec:
       http:
         paths:
           {{- range .paths }}
-          - path: {{ .path }}
-            pathType: {{ .pathType }}
+          - path: {{ .path | quote }}
+            pathType: {{ .pathType | quote }}
             backend:
               service:
-                name: {{ include "custom-deployment.fullname" $ }}
+                name: {{ include "custom-deployment.fullname" $ | quote }}
                 port:
-                  name: {{ .portName }}
+                  name: {{ .portName | quote }}
           {{- end }}
     {{- end }}
   {{- end }}

@@ -2,16 +2,16 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "custom-deployment.fullname" . }}
+  name: {{ include "custom-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "custom-deployment.fullname" . }}
-  minReplicas: {{ .Values.autoscaling.minReplicas }}
-  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+    name: {{ include "custom-deployment.fullname" . | quote }}
+  minReplicas: {{ .Values.autoscaling.minReplicas | int }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas | int }}
   metrics:
     {{- if .Values.autoscaling.target_cpu_utilization_percentage }}
     - type: Resource
@@ -19,7 +19,7 @@ spec:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.target_cpu_utilization_percentage }}
+          averageUtilization: {{ .Values.autoscaling.target_cpu_utilization_percentage | int }}
     {{- end }}
     {{- if .Values.autoscaling.target_memory_utilization_percentage }}
     - type: Resource
@@ -27,6 +27,6 @@ spec:
         name: memory
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.target_memory_utilization_percentage }}
+          averageUtilization: {{ .Values.autoscaling.target_memory_utilization_percentage | int }}
     {{- end }}
 {{- end }}

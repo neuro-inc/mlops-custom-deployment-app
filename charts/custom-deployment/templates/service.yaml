@@ -2,20 +2,20 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "custom-deployment.fullname" . }}
+  name: {{ include "custom-deployment.fullname" . | quote }}
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
     {{- if .Values.service.labels }}
     {{ toYaml .Values.service.labels | nindent 4 }}
     {{- end }}
 spec:
-  type: {{ .Values.service.type }}
+  type: {{ .Values.service.type | quote }}
   ports:
     {{- range .Values.service.ports }}
-    - port: {{ .containerPort }}
-      targetPort: {{ .name }}
+    - port: {{ .containerPort | int }}
+      targetPort: {{ .name | quote }}
       protocol: TCP
-      name: {{ .name }}
+      name: {{ .name | quote }}
     {{- end }}
   selector:
     {{- include "custom-deployment.selectorLabels" . | nindent 4 }}

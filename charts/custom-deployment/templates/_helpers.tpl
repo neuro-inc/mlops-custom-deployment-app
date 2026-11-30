@@ -38,7 +38,7 @@ Create chart name and version as used by the chart label.
 Common labels
 */}}
 {{- define "custom-deployment.labels" -}}
-application: {{ .Values.labels.application }}
+application: {{ .Values.labels.application | quote }}
 helm.sh/chart: {{ include "custom-deployment.chart" . }}
 {{- if .Values.apolo_app_id }}
 platform.apolo.us/app-id: {{ .Values.apolo_app_id | quote }}
@@ -54,8 +54,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 Selector labels
 */}}
 {{- define "custom-deployment.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "custom-deployment.name" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/name: {{ include "custom-deployment.name" . | quote }}
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end }}
 
 
@@ -63,13 +63,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 Pod-specific labels
 */}}
 {{- define "custom-deployment.apoloPodLabels" -}}
-platform.apolo.us/preset: {{ .Values.preset_name }}
+platform.apolo.us/preset: {{ .Values.preset_name | quote }}
 platform.apolo.us/component: app
 {{- end }}
 
 {{- define "custom-deployment.storageAnnotations" -}}
 {{- if .Values.storageMounts }}
-platform.apolo.us/inject-storage: {{ .Values.storageMounts | toJson }}
+platform.apolo.us/inject-storage: {{ .Values.storageMounts | toJson | quote }}
 {{- end }}
 {{- end }}
 
