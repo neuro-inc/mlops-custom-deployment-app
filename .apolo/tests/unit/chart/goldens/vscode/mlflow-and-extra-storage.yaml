@@ -15,10 +15,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 8080
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 8080
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-vscode-b1aeaf65"
@@ -85,9 +85,9 @@ spec:
                 value: "http://mlflow-svc.platform--test-org--test-project--a5e4118c50842e7acbd85e28:5000/"
           imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 8080
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 8080
           livenessProbe:
             failureThreshold: 20
             httpGet:

@@ -15,10 +15,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 7865
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 7865
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-fooocus-b1aeaf65"
@@ -109,9 +109,9 @@ spec:
                 value: "/content/app/outputs"
           imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 7865
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 7865
           livenessProbe:
             failureThreshold: 20
             httpGet:

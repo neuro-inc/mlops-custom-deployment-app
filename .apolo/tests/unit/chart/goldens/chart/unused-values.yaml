@@ -16,10 +16,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 8080
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 8080
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-chart-b1aeaf65"
@@ -85,9 +85,9 @@ spec:
             - -g
             - daemon off;
           ports:
-            - containerPort: 8080
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 8080
           resources:
             {}
       nodeSelector:

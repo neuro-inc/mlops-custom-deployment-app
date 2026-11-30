@@ -884,6 +884,18 @@ SCALAR_CASES = [
         f"nginx:{Y}",
     ),
     (
+        "image-number-tag",
+        {"image": {"repository": "nginx", "tag": 3}},
+        lambda objects: main_container(objects)["image"],
+        "nginx:3",
+    ),
+    (
+        "extra-deployment-image-number-tag",
+        extra_deployment(image={"repository": "nginx", "tag": 3}),
+        lambda objects: extra_container(objects)["image"],
+        "nginx:3",
+    ),
+    (
         "image-digest",
         {"image": {"repository": "nginx", "digest": Y}},
         lambda objects: main_container(objects)["image"],
@@ -1138,108 +1150,164 @@ def test_yaml_characters_in_values_render_as_one_scalar(
     assert field(objects) == expected
 
 
+def hpa_target(objects: list[dict[str, Any]]) -> dict[str, Any]:
+    metrics = find_object(objects, "HorizontalPodAutoscaler")["spec"]["metrics"]
+    return metrics[0]["resource"]["target"] if metrics else {}
+
+
+def autoscaling(**fields: Any) -> dict[str, Any]:
+    return {
+        "autoscaling": {
+            "enabled": True,
+            "minReplicas": 1,
+            "maxReplicas": 2,
+            "target_cpu_utilization_percentage": 80,
+        }
+        | fields
+    }
+
+
 NUMBER_CASES = [
     (
         "container-port",
         {"service": {"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}},
-        lambda objects: main_container(objects)["ports"][0]["containerPort"],
+        lambda objects: main_container(objects)["ports"][0],
+        "containerPort",
+        "service.ports[].containerPort",
     ),
     (
         "service-port",
         {"service": {"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}},
-        lambda objects: find_object(objects, "Service")["spec"]["ports"][0]["port"],
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "port",
+        "service.ports[].containerPort",
     ),
     (
         "replicas",
         {"replicaCount": Y},
-        lambda objects: find_object(objects, "Deployment")["spec"]["replicas"],
+        lambda objects: find_object(objects, "Deployment")["spec"],
+        "replicas",
+        "replicaCount",
     ),
     (
         "autoscaling-min-replicas",
-        {"autoscaling": {"enabled": True, "minReplicas": Y, "maxReplicas": 2}},
-        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"][
-            "minReplicas"
-        ],
+        autoscaling(minReplicas=Y),
+        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"],
+        "minReplicas",
+        "autoscaling.minReplicas",
     ),
     (
         "autoscaling-max-replicas",
-        {"autoscaling": {"enabled": True, "minReplicas": 1, "maxReplicas": Y}},
-        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"][
-            "maxReplicas"
-        ],
+        autoscaling(maxReplicas=Y),
+        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"],
+        "maxReplicas",
+        "autoscaling.maxReplicas",
     ),
     (
         "autoscaling-cpu",
-        {
-            "autoscaling": {
-                "enabled": True,
-                "minReplicas": 1,
-                "maxReplicas": 2,
-                "target_cpu_utilization_percentage": Y,
-            }
-        },
-        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"][
-            "metrics"
-        ][0]["resource"]["target"]["averageUtilization"],
+        autoscaling(target_cpu_utilization_percentage=Y),
+        hpa_target,
+        "averageUtilization",
+        "autoscaling.target_cpu_utilization_percentage",
     ),
     (
         "autoscaling-memory",
-        {
-            "autoscaling": {
-                "enabled": True,
-                "minReplicas": 1,
-                "maxReplicas": 2,
-                "target_cpu_utilization_percentage": None,
-                "target_memory_utilization_percentage": Y,
-            }
-        },
-        lambda objects: find_object(objects, "HorizontalPodAutoscaler")["spec"][
-            "metrics"
-        ][0]["resource"]["target"]["averageUtilization"],
+        autoscaling(
+            target_cpu_utilization_percentage=None,
+            target_memory_utilization_percentage=Y,
+        ),
+        hpa_target,
+        "averageUtilization",
+        "autoscaling.target_memory_utilization_percentage",
     ),
     (
         "extra-deployment-replicas",
         extra_deployment(replicaCount=Y),
-        lambda objects: find_object(objects, "Deployment", "extra-deployment")["spec"][
-            "replicas"
-        ],
+        lambda objects: find_object(objects, "Deployment", "extra-deployment")["spec"],
+        "replicas",
+        "extraDeployment.replicaCount",
     ),
     (
         "extra-deployment-container-port",
         extra_deployment(
             service={"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}
         ),
-        lambda objects: extra_container(objects)["ports"][0]["containerPort"],
+        lambda objects: extra_container(objects)["ports"][0],
+        "containerPort",
+        "extraDeployment.service.ports[].containerPort",
+    ),
+    (
+        "extra-deployment-service-port",
+        extra_deployment(
+            service={"enabled": True, "ports": [{"name": "http", "containerPort": Y}]}
+        ),
+        lambda objects: find_object(objects, "Service", "extra-deployment")["spec"][
+            "ports"
+        ][0],
+        "port",
+        "extraDeployment.service.ports[].containerPort",
     ),
     (
         "extra-service-port",
         extra_service(ports=[{"name": "grpc", "containerPort": Y}]),
-        lambda objects: find_object(objects, "Service")["spec"]["ports"][0][
-            "targetPort"
-        ],
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "port",
+        "extraServices[].ports[].containerPort",
+    ),
+    (
+        "extra-service-target-port",
+        extra_service(ports=[{"name": "grpc", "containerPort": Y}]),
+        lambda objects: find_object(objects, "Service")["spec"]["ports"][0],
+        "targetPort",
+        "extraServices[].ports[].containerPort",
     ),
 ]
 
 
+@pytest.mark.parametrize("number", [8080, 8080.0, "8080"], ids=["int", "float", "str"])
 @pytest.mark.parametrize(
-    ("values", "field"),
-    [pytest.param(*case[1:], id=case[0]) for case in NUMBER_CASES],
+    ("values", "parent", "key"),
+    [pytest.param(*case[1:4], id=case[0]) for case in NUMBER_CASES],
 )
-def test_numeric_values_render_as_numbers(
-    tmp_path: Path, values: dict[str, Any], field: Any
+def test_integer_values_render_as_integers(
+    tmp_path: Path, values: dict[str, Any], parent: Any, key: str, number: Any
 ) -> None:
-    objects = render_objects(tmp_path, values)
-    numbers = render_objects(tmp_path, replace_value(values, Y, NUMBER))
+    objects = render_objects(tmp_path, replace_value(values, Y, number))
 
-    assert [item["kind"] for item in objects] == [item["kind"] for item in numbers]
-    assert field(objects) == 0
-    assert field(numbers) == int(NUMBER)
+    assert parent(objects)[key] == 8080
+
+
+@pytest.mark.parametrize("value", [Y, 1.5, True], ids=["text", "fraction", "bool"])
+@pytest.mark.parametrize(
+    ("values", "name"),
+    [pytest.param(case[1], case[4], id=case[0]) for case in NUMBER_CASES],
+)
+def test_values_that_are_not_integers_fail_to_render(
+    tmp_path: Path, values: dict[str, Any], name: str, value: Any
+) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(json.dumps(replace_value(values, Y, value)))
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        render(kube_app_name("chart"), values_path)
+    assert f"{name} must be an integer" in exc_info.value.stderr
+
+
+@pytest.mark.parametrize(
+    ("values", "parent", "key"),
+    [pytest.param(*case[1:4], id=case[0]) for case in NUMBER_CASES],
+)
+def test_null_integer_values_are_left_out(
+    tmp_path: Path, values: dict[str, Any], parent: Any, key: str
+) -> None:
+    objects = render_objects(tmp_path, replace_value(values, Y, None))
+
+    assert key not in parent(objects)
 
 
 @pytest.mark.parametrize(
     "docker_config",
-    ['e30=" \n', "e30", "{}", f"{DOCKER_CONFIG}\n"],
-    ids=["quote", "no-padding", "json", "newline"],
+    ['e30=" \n', "e30", "{}", "e30é="],
+    ids=["quote", "no-padding", "json", "non-ascii"],
 )
 def test_docker_config_that_is_not_base64_fails_to_render(
     tmp_path: Path, docker_config: str
@@ -1251,10 +1319,19 @@ def test_docker_config_that_is_not_base64_fails_to_render(
     assert "dockerconfigjson must be base64" in exc_info.value.stderr
 
 
-def test_docker_config_renders_one_secret(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "docker_config",
+    [
+        DOCKER_CONFIG,
+        f"{DOCKER_CONFIG[:40]}\n{DOCKER_CONFIG[40:]}\n",
+        f"{DOCKER_CONFIG[:40]}\r\n{DOCKER_CONFIG[40:]}",
+    ],
+    ids=["one-line", "wrapped", "wrapped-crlf"],
+)
+def test_docker_config_renders_one_secret(tmp_path: Path, docker_config: str) -> None:
     secrets = [
         item
-        for item in render_objects(tmp_path, {"dockerconfigjson": DOCKER_CONFIG})
+        for item in render_objects(tmp_path, {"dockerconfigjson": docker_config})
         if item["kind"] == "Secret"
     ]
     assert [secret["data"][".dockerconfigjson"] for secret in secrets] == [

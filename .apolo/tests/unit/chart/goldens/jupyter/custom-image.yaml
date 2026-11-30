@@ -15,10 +15,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 8888
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 8888
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-jupyter-b1aeaf65"
@@ -84,9 +84,9 @@ spec:
           args:
             - --NotebookApp.token=''
           ports:
-            - containerPort: 8888
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 8888
           livenessProbe:
             failureThreshold: 20
             httpGet:

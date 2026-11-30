@@ -14,10 +14,10 @@ metadata:
 spec:
   type: "NodePort"
   ports:
-    - port: 9090
-      targetPort: 9090
-      protocol: TCP
+    - protocol: TCP
       name: "metrics"
+      port: 9090
+      targetPort: 9090
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-chart-b1aeaf65"
@@ -38,10 +38,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 80
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 80
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-chart-b1aeaf65"
@@ -97,9 +97,9 @@ spec:
           env:
           imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 80
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 80
           resources:
             {}
 ---

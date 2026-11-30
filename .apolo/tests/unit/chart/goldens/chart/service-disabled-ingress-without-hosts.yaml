@@ -49,9 +49,9 @@ spec:
           env:
           imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 80
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 80
           resources:
             {}
 ---

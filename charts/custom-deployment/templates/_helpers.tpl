@@ -23,6 +23,15 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 
+{{- define "custom-deployment.integer" -}}
+{{- $value := index . 0 }}
+{{- if or (kindIs "int" $value) (kindIs "int64" $value) (and (kindIs "float64" $value) (eq $value (floor $value))) (and (kindIs "string" $value) (regexMatch "^-?[0-9]+$" $value)) }}
+{{- int64 $value }}
+{{- else }}
+{{- fail (printf "%s must be an integer" (index . 1)) }}
+{{- end }}
+{{- end }}
+
 {{- define "custom-deployment.dockerconfig-secret-name" -}}
 {{- printf "%s-dockerconfig" (include "custom-deployment.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}

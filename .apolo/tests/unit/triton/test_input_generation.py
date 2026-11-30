@@ -640,8 +640,8 @@ async def test_private_image_gets_a_pull_secret(setup_clients, minimal_inputs):
 
 @pytest.mark.parametrize(
     "filecontents",
-    ['e30=" \n', "e30", "{}", "e30=\n"],
-    ids=["quote", "no-padding", "json", "newline"],
+    ['e30=" \n', "e30", "{}", "e30é="],
+    ids=["quote", "no-padding", "json", "non-ascii"],
 )
 async def test_pull_secret_that_is_not_base64_is_refused(
     setup_clients, minimal_inputs, filecontents
@@ -658,6 +658,27 @@ async def test_pull_secret_that_is_not_base64_is_refused(
 
     with pytest.raises(ValueError, match="must be a base64-encoded Docker config"):
         await generate(setup_clients, inputs)
+
+
+@pytest.mark.parametrize(
+    "filecontents", ["e3\n0=", "e30=\r\n"], ids=["wrapped", "trailing-newline"]
+)
+async def test_wrapped_pull_secret_is_passed_without_line_breaks(
+    setup_clients, minimal_inputs, filecontents
+):
+    inputs = minimal_inputs.model_copy(
+        update={
+            "image": ContainerImage(
+                repository="registry.example.com/triton",
+                tag="custom",
+                imagepullsecret=DockerConfigModel(filecontents=filecontents),
+            )
+        }
+    )
+
+    values = await generate(setup_clients, inputs)
+
+    assert values["dockerconfigjson"] == "e30="
 
 
 @pytest.mark.parametrize(

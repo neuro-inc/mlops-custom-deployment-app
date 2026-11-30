@@ -15,10 +15,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 7681
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 7681
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-shell-b1aeaf65"
@@ -90,9 +90,9 @@ spec:
                 value: "C.utf8"
           imagePullPolicy: "IfNotPresent"
           ports:
-            - containerPort: 7681
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 7681
           livenessProbe:
             failureThreshold: 20
             httpGet:

@@ -12,10 +12,12 @@ spec:
   type: {{ .Values.service.type | quote }}
   ports:
     {{- range .Values.service.ports }}
-    - port: {{ .containerPort | int }}
-      targetPort: {{ .name | quote }}
-      protocol: TCP
+    - protocol: TCP
       name: {{ .name | quote }}
+      targetPort: {{ .name | quote }}
+      {{- if not (kindIs "invalid" .containerPort) }}
+      port: {{ include "custom-deployment.integer" (list .containerPort "service.ports[].containerPort") }}
+      {{- end }}
     {{- end }}
   selector:
     {{- include "custom-deployment.selectorLabels" . | nindent 4 }}

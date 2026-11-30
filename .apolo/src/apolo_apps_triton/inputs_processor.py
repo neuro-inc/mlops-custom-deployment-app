@@ -1,5 +1,4 @@
 import base64
-import binascii
 import re
 import typing as t
 import unicodedata
@@ -333,12 +332,14 @@ def _check_env_names(input_: TritonAppInputs) -> None:
             raise ValueError(msg)
 
 
-def _check_dockerconfig(filecontents: str) -> None:
+def _clean_dockerconfig(filecontents: str) -> str:
+    cleaned = filecontents.replace("\n", "").replace("\r", "")
     try:
-        base64.b64decode(filecontents, validate=True)
-    except binascii.Error:
+        base64.b64decode(cleaned, validate=True)
+    except ValueError:
         msg = "Image pull secret must be a base64-encoded Docker config"
         raise ValueError(msg) from None
+    return cleaned
 
 
 async def _get_image(
@@ -520,8 +521,9 @@ class TritonAppChartValueProcessor(BaseChartValueProcessor[TritonAppInputs]):
         dockerconfig = await resolve_image_dockerconfig(
             client=self.client, image=image, sa_name=f"triton-{app_name}"
         )
-        if dockerconfig:
-            _check_dockerconfig(dockerconfig.filecontents)
+        dockerconfigjson = (
+            _clean_dockerconfig(dockerconfig.filecontents) if dockerconfig else None
+        )
 
         return {
             "fullnameOverride": get_fullname(app_id),
@@ -536,7 +538,7 @@ class TritonAppChartValueProcessor(BaseChartValueProcessor[TritonAppInputs]):
                 **image_values,
                 "pullPolicy": image.pull_policy.value,
             },
-            "dockerconfigjson": dockerconfig.filecontents if dockerconfig else None,
+            "dockerconfigjson": dockerconfigjson,
             "resources": extra_values["resources"],
             "tolerations": extra_values["tolerations"],
             "affinity": extra_values["affinity"],

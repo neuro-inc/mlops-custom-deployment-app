@@ -5,8 +5,8 @@ metadata:
   labels:
     {{- include "custom-deployment.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
-  replicas: {{ .Values.replicaCount | int }}
+  {{- if and (not .Values.autoscaling.enabled) (not (kindIs "invalid" .Values.replicaCount)) }}
+  replicas: {{ include "custom-deployment.integer" (list .Values.replicaCount "replicaCount") }}
   {{- end }}
   {{- with .Values.progressDeadlineSeconds }}
   progressDeadlineSeconds: {{ int64 . }}
@@ -47,9 +47,9 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           {{- if .Values.image.digest }}
-          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+          image: {{ printf "%s@%s" (toString .Values.image.repository) (toString .Values.image.digest) | quote }}
           {{- else }}
-          image: {{ printf "%s:%s" .Values.image.repository (.Values.image.tag | default "latest") | quote }}
+          image: {{ printf "%s:%s" (toString .Values.image.repository) (.Values.image.tag | default "latest" | toString) | quote }}
           {{- end }}
           env:
             {{- range .Values.container.env }}
@@ -79,9 +79,11 @@ spec:
           {{- end }}
           ports:
             {{- range .Values.service.ports }}
-            - containerPort: {{ .containerPort | int }}
-              protocol: TCP
+            - protocol: TCP
               name: {{ .name | quote }}
+              {{- if not (kindIs "invalid" .containerPort) }}
+              containerPort: {{ include "custom-deployment.integer" (list .containerPort "service.ports[].containerPort") }}
+              {{- end }}
             {{- end }}
           {{- if .Values.health_checks }}
           {{- if .Values.health_checks.livenessProbe }}

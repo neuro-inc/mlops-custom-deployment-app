@@ -10,8 +10,8 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  {{- if not .Values.extraDeployment.autoscaling.enabled }}
-  replicas: {{ .Values.extraDeployment.replicaCount | int }}
+  {{- if and (not .Values.extraDeployment.autoscaling.enabled) (not (kindIs "invalid" .Values.extraDeployment.replicaCount)) }}
+  replicas: {{ include "custom-deployment.integer" (list .Values.extraDeployment.replicaCount "extraDeployment.replicaCount") }}
   {{- end }}
   selector:
     matchLabels:
@@ -38,7 +38,7 @@ spec:
         - name: {{ include "extra-deployment.fullname" . | quote }}
           securityContext:
             {{- toYaml .Values.extraDeployment.securityContext | nindent 12 }}
-          image: {{ printf "%s:%s" .Values.extraDeployment.image.repository (.Values.extraDeployment.image.tag | default "latest") | quote }}
+          image: {{ printf "%s:%s" (toString .Values.extraDeployment.image.repository) (.Values.extraDeployment.image.tag | default "latest" | toString) | quote }}
           env:
             {{- range .Values.extraDeployment.container.env }}
               - name: {{ .name | quote }}
@@ -75,9 +75,11 @@ spec:
           {{- end }}
           ports:
             {{- range .Values.extraDeployment.service.ports }}
-            - containerPort: {{ .containerPort | int }}
-              protocol: TCP
+            - protocol: TCP
               name: {{ .name | quote }}
+              {{- if not (kindIs "invalid" .containerPort) }}
+              containerPort: {{ include "custom-deployment.integer" (list .containerPort "extraDeployment.service.ports[].containerPort") }}
+              {{- end }}
             {{- end }}
           {{- if .Values.extraDeployment.health_checks }}
           {{- if .Values.extraDeployment.health_checks.livenessProbe }}
@@ -138,10 +140,12 @@ spec:
   type: {{ .Values.extraDeployment.service.type | quote }}
   ports:
     {{- range .Values.extraDeployment.service.ports }}
-    - port: {{ .containerPort | int }}
-      targetPort: {{ .name | quote }}
-      protocol: TCP
+    - protocol: TCP
       name: {{ .name | quote }}
+      targetPort: {{ .name | quote }}
+      {{- if not (kindIs "invalid" .containerPort) }}
+      port: {{ include "custom-deployment.integer" (list .containerPort "extraDeployment.service.ports[].containerPort") }}
+      {{- end }}
     {{- end }}
   selector:
     {{- include "custom-deployment.selectorLabels" . | nindent 4 }}

@@ -17,10 +17,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 8000
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 8000
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-mlflow-core-b1aeaf65"
@@ -42,10 +42,10 @@ metadata:
 spec:
   type: "ClusterIP"
   ports:
-    - port: 5000
-      targetPort: "http"
-      protocol: TCP
+    - protocol: TCP
       name: "http"
+      targetPort: "http"
+      port: 5000
   selector:
     app.kubernetes.io/name: "custom-deployment"
     app.kubernetes.io/instance: "test-org-test-project-mlflow-core-b1aeaf65"
@@ -130,9 +130,9 @@ spec:
             - --backend-store-uri=key='pgvector_pgbouncer_uri'
             - --artifacts-destination=/mlflow-artifacts
           ports:
-            - containerPort: 5000
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 5000
           livenessProbe:
             failureThreshold: 20
             httpGet:
@@ -235,9 +235,9 @@ spec:
                 value: "test-org-test-project-mlflow-core-b1aeaf65"
           imagePullPolicy: "Always"
           ports:
-            - containerPort: 8000
-              protocol: TCP
+            - protocol: TCP
               name: "http"
+              containerPort: 8000
           resources:
             limits:
               cpu: 1000.0m
