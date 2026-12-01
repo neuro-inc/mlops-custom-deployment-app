@@ -228,14 +228,14 @@ spec:
       annotations:
         {}
       labels:
-        module: extra-deployment
-        application: "mlflow"
-        helm.sh/chart: custom-deployment-0.1.0
-        platform.apolo.us/app-id: "b1aeaf654526474ba22480d00e5b0109"
-        app.kubernetes.io/name: "custom-deployment"
-        app.kubernetes.io/instance: "test-org-test-project-mlflow-core-b1aeaf65"
-        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/instance: test-org-test-project-mlflow-core-b1aeaf65
         app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: custom-deployment
+        app.kubernetes.io/version: 1.16.0
+        application: mlflow
+        helm.sh/chart: custom-deployment-0.1.0
+        module: extra-deployment
+        platform.apolo.us/app-id: b1aeaf654526474ba22480d00e5b0109
         platform.apolo.us/component: app
         platform.apolo.us/preset: cpu-small
     spec:

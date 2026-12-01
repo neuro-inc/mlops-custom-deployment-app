@@ -22,8 +22,8 @@ spec:
   template:
     metadata:
       {{- $annotations := deepCopy (.Values.podAnnotations | default dict) }}
-      {{- with .Values.storageMounts }}
-      {{- $annotations = merge $annotations (dict "platform.apolo.us/inject-storage" (toJson .)) }}
+      {{- if and .Values.storageMounts (not (hasKey $annotations "platform.apolo.us/inject-storage")) }}
+      {{- $annotations = merge $annotations (dict "platform.apolo.us/inject-storage" (toJson .Values.storageMounts)) }}
       {{- end }}
       annotations:
         {{- toYaml $annotations | nindent 8 }}
