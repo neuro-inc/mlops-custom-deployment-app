@@ -572,7 +572,15 @@
         }
       ],
       "default": null,
-      "x-description": "Mounted at /root/.cache/huggingface; HF_HOME points there.",
+      "x-custom-validators": [
+        {
+          "storage_path_validator": {
+            "same_project": true,
+            "subfolder": true
+          }
+        }
+      ],
+      "x-description": "Mounted at /root/.cache/huggingface; HF_HOME points there. It must be a subfolder of the project of the Triton app, not the project root.",
       "x-is-advanced-field": true,
       "x-is-configurable": true,
       "x-meta-type": "integration",

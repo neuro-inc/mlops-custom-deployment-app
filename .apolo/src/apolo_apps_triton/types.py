@@ -12,6 +12,9 @@ from apolo_app_types.protocols.common import (
     SchemaMetaType,
     ServiceAPI,
 )
+from apolo_app_types.protocols.common.custom_validators import (
+    storage_path_validator,
+)
 from apolo_app_types.protocols.common.hugging_face import (
     HF_TOKEN_SCHEMA_EXTRA,
     HuggingFaceCache,
@@ -70,9 +73,14 @@ class TritonAppInputs(AppInputs):
         default=None,
         json_schema_extra=SchemaExtraMetadata(
             title="Hugging Face Cache",
-            description="Mounted at /root/.cache/huggingface; HF_HOME points there.",
+            description="Mounted at /root/.cache/huggingface; HF_HOME points there. "
+            "It must be a subfolder of the project of the Triton app, "
+            "not the project root.",
             meta_type=SchemaMetaType.INTEGRATION,
             is_advanced_field=True,
+            custom_validators=[
+                storage_path_validator(same_project=True, subfolder=True)
+            ],
         ).as_json_schema_extra(),
     )
     hf_token: HuggingFaceToken | None = Field(
