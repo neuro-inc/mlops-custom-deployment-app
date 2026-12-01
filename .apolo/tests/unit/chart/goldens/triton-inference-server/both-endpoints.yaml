@@ -85,23 +85,22 @@ spec:
   template:
     metadata:
       annotations:
-        
         platform.apolo.us/inject-storage: '[{"storage_uri": "storage://cluster/test-org/test-project/triton/models",
           "mount_path": "/models", "mount_mode": "r"}]'
       labels:
-        application: "triton"
-        helm.sh/chart: custom-deployment-0.1.0
-        platform.apolo.us/app-id: "b1aeaf654526474ba22480d00e5b0109"
-        app.kubernetes.io/name: "custom-deployment"
-        app.kubernetes.io/instance: "test-org-test-project-triton-inference-serve-b1aeaf65"
-        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/instance: test-org-test-project-triton-inference-serve-b1aeaf65
         app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: custom-deployment
+        app.kubernetes.io/version: 1.16.0
+        application: triton
+        helm.sh/chart: custom-deployment-0.1.0
         module: main-app
+        platform.apolo.us/app-id: b1aeaf654526474ba22480d00e5b0109
+        platform.apolo.us/component: app
         platform.apolo.us/inject-storage: "true"
         platform.apolo.us/org: test-org
+        platform.apolo.us/preset: gpu-small
         platform.apolo.us/project: test-project
-        platform.apolo.us/preset: "gpu-small"
-        platform.apolo.us/component: app
     spec:
       securityContext:
         {}
@@ -283,5 +282,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ["triton-b1aeaf654526474ba22480d00e5b0109:"]
+      args: ["triton-b1aeaf654526474ba22480d00e5b0109:8000"]
   restartPolicy: Never

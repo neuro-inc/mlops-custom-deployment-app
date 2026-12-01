@@ -1,3 +1,5 @@
+{{- $port := (first (.Values.service.ports | default list) | default dict).containerPort }}
+{{- if and .Values.service.enabled (not (kindIs "invalid" $port)) }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -11,5 +13,6 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: [{{ printf "%s:%s" (include "custom-deployment.fullname" .) (.Values.service.port | default "" | toString) | quote }}]
+      args: [{{ printf "%s:%s" (include "custom-deployment.fullname" .) (include "custom-deployment.integer" (list $port "service.ports[].containerPort")) | quote }}]
   restartPolicy: Never
+{{- end }}

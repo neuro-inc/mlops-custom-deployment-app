@@ -47,19 +47,18 @@ spec:
   template:
     metadata:
       annotations:
-        
-        platform.apolo.us/inject-storage: "[{\"mode\":{\"mode\":\"rw\"},\"mount_path\":{\"path\":\"/data\"},\"storage_path\":{\"path\":\"storage://cluster/test-org/test-project/data\"}}]"
         example.com/owner: ml-team
+        platform.apolo.us/inject-storage: '[{"mode":{"mode":"rw"},"mount_path":{"path":"/data"},"storage_path":{"path":"storage://cluster/test-org/test-project/data"}}]'
       labels:
-        application: "custom-deployment"
-        helm.sh/chart: custom-deployment-0.1.0
-        app.kubernetes.io/name: "custom-deployment"
-        app.kubernetes.io/instance: "test-org-test-project-chart-b1aeaf65"
-        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/instance: test-org-test-project-chart-b1aeaf65
         app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: custom-deployment
+        app.kubernetes.io/version: 1.16.0
+        application: custom-deployment
+        helm.sh/chart: custom-deployment-0.1.0
         module: main-app
-        platform.apolo.us/preset: 
         platform.apolo.us/component: app
+        platform.apolo.us/preset: null
     spec:
       imagePullSecrets:
         - name: registry-credentials
@@ -79,8 +78,6 @@ spec:
           imagePullPolicy: "IfNotPresent"
           command:
             - nginx
-          entrypoint:
-            - /docker-entrypoint.sh
           args:
             - -g
             - daemon off;
@@ -144,5 +141,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ["test-org-test-project-chart-b1aeaf65-custom-deployment:"]
+      args: ["test-org-test-project-chart-b1aeaf65-custom-deployment:8080"]
   restartPolicy: Never

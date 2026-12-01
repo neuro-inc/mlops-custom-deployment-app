@@ -21,16 +21,16 @@ spec:
       module: main-app
   template:
     metadata:
+      {{- $annotations := deepCopy (.Values.podAnnotations | default dict) }}
+      {{- with .Values.storageMounts }}
+      {{- $annotations = merge $annotations (dict "platform.apolo.us/inject-storage" (toJson .)) }}
+      {{- end }}
       annotations:
-        {{- include "custom-deployment.storageAnnotations" . | nindent 8 }}
-        {{- toYaml .Values.podAnnotations | nindent 8 }}
+        {{- toYaml $annotations | nindent 8 }}
+      {{- $labels := deepCopy (.Values.podLabels | default dict) }}
+      {{- $labels = mergeOverwrite $labels (fromYaml (include "custom-deployment.labels" .)) (dict "module" "main-app") (fromYaml (include "custom-deployment.apoloPodLabels" .)) }}
       labels:
-        {{- include "custom-deployment.labels" . | nindent 8 }}
-        module: main-app
-        {{- with .Values.podLabels }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
-        {{- include "custom-deployment.apoloPodLabels" . | nindent 8 }}
+        {{- toYaml $labels | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -68,10 +68,6 @@ spec:
           {{- if (.Values.container).command }}
           command:
             {{- toYaml .Values.container.command | nindent 12 }}
-          {{- end }}
-          {{- if (.Values.container).entrypoint }}
-          entrypoint:
-            {{- toYaml .Values.container.entrypoint | nindent 12 }}
           {{- end }}
           {{- if (.Values.container).args }}
           args:
