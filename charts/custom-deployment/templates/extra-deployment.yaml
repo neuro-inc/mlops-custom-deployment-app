@@ -21,12 +21,10 @@ spec:
     metadata:
       annotations:
         {{- toYaml .Values.extraDeployment.podAnnotations | nindent 8 }}
+      {{- $labels := fromYaml (include "custom-deployment.labels" .) }}
+      {{- $labels = mergeOverwrite $labels (deepCopy (.Values.extraDeployment.podLabels | default dict)) (fromYaml (include "custom-deployment.selectorLabels" .)) (dict "module" "extra-deployment") }}
       labels:
-        module: extra-deployment
-        {{- include "custom-deployment.labels" . | nindent 8 }}
-        {{- with .Values.extraDeployment.podLabels }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
+        {{- toYaml $labels | nindent 8 }}
     spec:
       {{- with .Values.extraDeployment.imagePullSecrets }}
       imagePullSecrets:

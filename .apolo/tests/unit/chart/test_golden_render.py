@@ -766,6 +766,38 @@ def render_objects(tmp_path: Path, values: dict[str, Any]) -> list[dict[str, Any
     ]
 
 
+def render_notes(tmp_path: Path, values: dict[str, Any]) -> str:
+    assert HELM is not None, "helm is required to render the chart"
+    chart = tmp_path / "chart"
+    shutil.copytree(PROJECT_ROOT / CHART, chart)
+    shutil.copy(chart / "templates/NOTES.txt", chart / "notes-src.txt")
+    (chart / "templates/zz-notes.yaml").write_text(
+        'notes: {{ tpl (.Files.Get "notes-src.txt") . | toJson }}\n'
+    )
+    values_path = tmp_path / "values.json"
+    values_path.write_text(json.dumps(values))
+    rendered = subprocess.run(
+        [
+            HELM,
+            "template",
+            kube_app_name("chart"),
+            str(chart),
+            "--namespace",
+            NAMESPACE,
+            "--kube-version",
+            KUBE_VERSION,
+            "--values",
+            str(values_path),
+            "--show-only",
+            "templates/zz-notes.yaml",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return yaml.safe_load(rendered)["notes"]
+
+
 def find_object(
     objects: list[dict[str, Any]], kind: str, module: str | None = None
 ) -> dict[str, Any]:
@@ -1481,8 +1513,17 @@ def test_entrypoint_is_not_rendered(tmp_path: Path) -> None:
             {"platform.apolo.us/inject-storage": "[]"},
             {"platform.apolo.us/inject-storage": "[]"},
         ),
+        (
+            {"platform.apolo.us/inject-storage": ""},
+            {"platform.apolo.us/inject-storage": ""},
+        ),
     ],
-    ids=["no-pod-annotations", "with-pod-annotations", "pod-annotation-wins"],
+    ids=[
+        "no-pod-annotations",
+        "with-pod-annotations",
+        "pod-annotation-wins",
+        "empty-pod-annotation-wins",
+    ],
 )
 def test_storage_mounts_render_as_one_string_annotation(
     tmp_path: Path, pod_annotations: dict[str, str], expected: dict[str, str]
@@ -1511,3 +1552,98 @@ def test_ingress_needs_the_service(
 ) -> None:
     objects = render_objects(tmp_path, {"service": service} | main_ingress())
     assert {item["kind"] for item in objects} & {"Service", "Ingress"} == kinds
+
+
+def test_extra_deployment_pod_labels_agree_with_the_selector(tmp_path: Path) -> None:
+    values_path = tmp_path / "values.json"
+    values_path.write_text(
+        json.dumps(
+            extra_deployment(
+                podLabels={
+                    "module": "other",
+                    "app.kubernetes.io/name": "other",
+                    "application": "worker",
+                    "team": "ml",
+                }
+            )
+        )
+    )
+    objects = [
+        item
+        for item in yaml.load_all(
+            render(kube_app_name("chart"), values_path), Loader=UniqueKeyLoader
+        )
+        if item
+    ]
+    deployment = find_object(objects, "Deployment", "extra-deployment")
+    labels = deployment["spec"]["template"]["metadata"]["labels"]
+    for key, value in deployment["spec"]["selector"]["matchLabels"].items():
+        assert labels[key] == value
+    assert labels["application"] == "worker"
+    assert labels["team"] == "ml"
+
+
+@pytest.mark.parametrize(
+    ("service", "shown"),
+    [({"enabled": True}, True), ({"enabled": False}, False)],
+    ids=["service-on", "service-off"],
+)
+def test_notes_print_the_ingress_url_only_when_the_ingress_renders(
+    tmp_path: Path, service: dict[str, Any], *, shown: bool
+) -> None:
+    notes = render_notes(tmp_path, {"service": service} | main_ingress())
+    assert ("http://app.example.com/" in notes) is shown
+
+
+@pytest.mark.parametrize("service_type", ["ClusterIP", "NodePort", "LoadBalancer"])
+@pytest.mark.parametrize(
+    "ingress", [{}, main_ingress()], ids=["no-ingress", "ingress-on"]
+)
+def test_notes_without_the_service_port_forward_to_the_pod(
+    tmp_path: Path, service_type: str, ingress: dict[str, Any]
+) -> None:
+    values = {"service": {"enabled": False, "type": service_type}} | ingress
+    notes = render_notes(tmp_path, values)
+    assert "port-forward" in notes
+    assert "app.example.com" not in notes
+    assert "$NODE_PORT" not in notes
+    assert "$SERVICE_IP" not in notes
+
+
+def test_notes_port_forward_selects_only_the_main_deployment_pod(
+    tmp_path: Path,
+) -> None:
+    notes = render_notes(tmp_path, extra_deployment())
+    selector = f"instance={kube_app_name('chart')},module=main-app"
+    assert selector in notes
+
+
+@pytest.mark.parametrize(
+    "service",
+    [{"ports": []}, {"ports": [{"name": "http"}]}, {"enabled": False, "ports": []}],
+    ids=["no-ports", "port-without-number", "service-off-no-ports"],
+)
+def test_notes_leave_out_the_port_forward_without_a_container_port(
+    tmp_path: Path, service: dict[str, Any]
+) -> None:
+    notes = render_notes(tmp_path, {"service": service})
+    assert "port-forward" not in notes
+    assert "CONTAINER_PORT" not in notes
+
+
+def test_notes_for_a_load_balancer_print_the_first_service_port(
+    tmp_path: Path,
+) -> None:
+    notes = render_notes(
+        tmp_path,
+        {
+            "service": {
+                "type": "LoadBalancer",
+                "ports": [
+                    {"name": "web", "containerPort": 3000},
+                    {"name": "grpc", "containerPort": 9000},
+                ],
+            }
+        },
+    )
+    assert "echo http://$SERVICE_IP:3000\n" in notes
