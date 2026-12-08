@@ -218,6 +218,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: platform-platform-control-plane-token-filter@kubernetescrd
 spec:
   ingressClassName: "traefik"
   rules:

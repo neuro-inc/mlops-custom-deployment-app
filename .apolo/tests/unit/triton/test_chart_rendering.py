@@ -127,7 +127,8 @@ async def test_objects_per_endpoint_combination(
         ]
         assert ingress["metadata"]["annotations"] == {
             "traefik.ingress.kubernetes.io/router.middlewares": (
-                "platform-platform-control-plane-ingress-auth@kubernetescrd"
+                "platform-platform-control-plane-ingress-auth@kubernetescrd,"
+                "platform-platform-control-plane-token-filter@kubernetescrd"
             )
         }
     if grpc:
@@ -148,7 +149,8 @@ async def test_objects_per_endpoint_combination(
         assert ingress["metadata"]["annotations"] == {
             "traefik.ingress.kubernetes.io/router.entrypoints": "websecure",
             "traefik.ingress.kubernetes.io/router.middlewares": (
-                "platform-platform-control-plane-ingress-auth@kubernetescrd"
+                "platform-platform-control-plane-ingress-auth@kubernetescrd,"
+                "platform-platform-control-plane-token-filter@kubernetescrd"
             ),
         }
 

@@ -303,7 +303,7 @@ metadata:
     app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: platform-platform-control-plane-ingress-auth@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: platform-platform-control-plane-ingress-auth@kubernetescrd,platform-platform-control-plane-token-filter@kubernetescrd
 spec:
   ingressClassName: "traefik"
   rules:

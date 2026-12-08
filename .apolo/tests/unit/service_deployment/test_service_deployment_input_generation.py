@@ -266,7 +266,7 @@ async def test_service_deployment_values_generation_with_gpu_preset(setup_client
                 }
             ],
             "annotations": {
-                "traefik.ingress.kubernetes.io/router.middlewares": "platform-platform-control-plane-ingress-auth@kubernetescrd"  # noqa: E501
+                "traefik.ingress.kubernetes.io/router.middlewares": "platform-platform-control-plane-ingress-auth@kubernetescrd,platform-platform-control-plane-token-filter@kubernetescrd"  # noqa: E501
             },
             "grpc": {"enabled": False},
         },

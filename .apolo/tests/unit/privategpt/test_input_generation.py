@@ -95,12 +95,13 @@ async def test_privategpt_values_generation(setup_clients):
         {"name": "HUGGINGFACE_TOKEN", "value": ""},
     ]
 
-    # Verify PrivateGPT gets ONLY auth middleware (no strip headers)
+    # Verify PrivateGPT gets the auth and token filter middlewares
     assert (
         helm_params["ingress"]["annotations"][
             "traefik.ingress.kubernetes.io/router.middlewares"
         ]
-        == "platform-platform-control-plane-ingress-auth@kubernetescrd"
+        == "platform-platform-control-plane-ingress-auth@kubernetescrd,"
+        "platform-platform-control-plane-token-filter@kubernetescrd"
     )
 
 
