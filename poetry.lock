@@ -342,21 +342,21 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apolo-app-types"
-version = "26.11.3"
+version = "26.12.0"
 description = "Apolo Platform App Types."
 optional = false
 python-versions = "<4.0,>=3.11.0"
 groups = ["main"]
 files = [
-    {file = "apolo_app_types-26.11.3-py3-none-any.whl", hash = "sha256:3539a1406b55ece27f3a5362f9795023ef0a0b21455a6cb1d8925fec321cb347"},
-    {file = "apolo_app_types-26.11.3.tar.gz", hash = "sha256:bf4038015c386c32f995b7623b53cf573743bf3be55e7db5d5b80f7cdb6a97ce"},
+    {file = "apolo_app_types-26.12.0-py3-none-any.whl", hash = "sha256:b4c0f7f971bb3ddacc467b0e1b7dd6d08cfcecf0b7812c6a0a4e67aaf6a9ada8"},
+    {file = "apolo_app_types-26.12.0.tar.gz", hash = "sha256:8cc89153e5fec856a92434bcf9cd437c8503ffaf2360c841dcc9c6d7a6b94eeb"},
 ]
 
 [package.dependencies]
 apolo-sdk = ">=26.3.0,<27.0.0"
 certifi = ">=2026.10.18"
 click = ">=8.3.2,<9.0.0"
-httpx = ">=0.28.0,<0.29.0"
+httpx = ">=0.28,<0.30"
 jsonref = ">=1.1.0,<2.0.0"
 kubernetes = ">=35,<37"
 pydantic = ">=2.12.5,<3.0.0"
@@ -520,7 +520,7 @@ description = "Backport of compression.zstd"
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["main"]
-markers = "python_version <= \"3.13\" and platform_python_implementation == \"CPython\" and sys_platform != \"android\" and sys_platform != \"ios\""
+markers = "platform_python_implementation == \"CPython\" and python_version <= \"3.13\" and sys_platform != \"android\" and sys_platform != \"ios\""
 files = [
     {file = "backports_zstd-1.3.0-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:0a2db17a6d9bf6b4dc223b3f6414aa9db6d1afe9de9bff61d582c2934ca456a0"},
     {file = "backports_zstd-1.3.0-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:a7f16b98ba81780a9517ce6c493e1aea9b7d72de2b1efa08375136c270e1ecba"},
@@ -1396,7 +1396,7 @@ files = [
 
 [package.dependencies]
 cffi = [
-    {version = ">=2.0.0", markers = "python_full_version < \"3.15.0\" and platform_python_implementation != \"PyPy\""},
+    {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""},
     {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
 ]
 
@@ -3491,4 +3491,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.0,<4.0"
-content-hash = "2dd6685a5f5920e099ac682c11599efbecd6658ec0548fefa806bf789b276d5f"
+content-hash = "93804c0fac3581dcd4188f6e0eaedcf38257d3f0efd7354baea04205bad5fb7b"

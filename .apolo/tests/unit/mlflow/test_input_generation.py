@@ -84,12 +84,13 @@ async def test_values_mlflow_generation_default_sqlite(
     # Confirm "application=mlflow" label
     assert helm_params["labels"]["application"] == "mlflow"
 
-    # Verify MLflow gets ONLY auth middleware (no strip headers)
+    # Verify MLflow gets the auth and token filter middlewares
     assert (
         helm_params["ingress"]["annotations"][
             "traefik.ingress.kubernetes.io/router.middlewares"
         ]
-        == "platform-platform-control-plane-ingress-auth@kubernetescrd"
+        == "platform-platform-control-plane-ingress-auth@kubernetescrd,"
+        "platform-platform-control-plane-token-filter@kubernetescrd"
     )
 
 

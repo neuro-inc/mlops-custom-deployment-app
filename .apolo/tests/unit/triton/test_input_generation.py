@@ -44,7 +44,13 @@ HTTP_HOST = f"triton--{APP_ID}.apps.some.org.neu.ro"
 GRPC_HOST = f"triton-grpc--{APP_ID}.apps.some.org.neu.ro"
 AUTH_MIDDLEWARE = {
     "traefik.ingress.kubernetes.io/router.middlewares": (
-        "platform-platform-control-plane-ingress-auth@kubernetescrd"
+        "platform-platform-control-plane-ingress-auth@kubernetescrd,"
+        "platform-platform-control-plane-token-filter@kubernetescrd"
+    )
+}
+TOKEN_FILTER_MIDDLEWARE = {
+    "traefik.ingress.kubernetes.io/router.middlewares": (
+        "platform-platform-control-plane-token-filter@kubernetescrd"
     )
 }
 CUSTOM_AUTH = CustomAuth(middleware=AuthIngressMiddleware(name="platform-custom-auth"))
@@ -224,11 +230,12 @@ async def test_ingress_without_auth_and_with_custom_auth(setup_clients, minimal_
 
     values = await generate(setup_clients, inputs)
 
-    assert values["ingress"]["annotations"] == {}
+    assert values["ingress"]["annotations"] == TOKEN_FILTER_MIDDLEWARE
     assert grpc_ingress(values)["annotations"] == {
         "traefik.ingress.kubernetes.io/router.entrypoints": "websecure",
         "traefik.ingress.kubernetes.io/router.middlewares": (
-            "platform-custom-auth@kubernetescrd"
+            "platform-custom-auth@kubernetescrd,"
+            "platform-platform-control-plane-token-filter@kubernetescrd"
         ),
     }
 
@@ -589,9 +596,10 @@ async def test_open_endpoints_without_explicit_mode_are_accepted(
 
     values = await generate(setup_clients, inputs)
 
-    assert values["ingress"]["annotations"] == {}
+    assert values["ingress"]["annotations"] == TOKEN_FILTER_MIDDLEWARE
     assert grpc_ingress(values)["annotations"] == {
-        "traefik.ingress.kubernetes.io/router.entrypoints": "websecure"
+        "traefik.ingress.kubernetes.io/router.entrypoints": "websecure",
+        **TOKEN_FILTER_MIDDLEWARE,
     }
 
 

@@ -149,7 +149,7 @@
       "properties": {
         "min_replicas": {
           "default": 1,
-          "minimum": 0,
+          "minimum": 1,
           "title": "Min Replicas",
           "type": "integer",
           "x-description": "Set the minimum number of replicas for your deployment.",
@@ -981,11 +981,11 @@
           "default": true,
           "title": "Service Enabled",
           "type": "boolean",
-          "x-description": "Enable or disable the internal network service for the deployment.",
+          "x-description": "Expose the service through the HTTP ingress.",
           "x-is-advanced-field": false,
           "x-is-configurable": true,
           "x-meta-type": "inline",
-          "x-title": "Service Enabled"
+          "x-title": "HTTP Ingress Enabled"
         },
         "ingress_http": {
           "anyOf": [
